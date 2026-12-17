@@ -75,18 +75,23 @@ class $RekenBase {
             .then(response => {
                 _options.response = response;
                 if (!response.ok) {
-                    throw new Error(`Network response was not ok, code ${response.status} - ${response.statusText}`);
+                    skip = true;
+                    let promise = response.json()
+                    return promise.then(obj => {
+                        _options.errorBody = obj
+                        throw new Error(`Network response was not ok, code ${response.status} - ${response.statusText}`);
+                    })
                 }
-                if (response.status >=400 && response.status < 600) {
-                    throw new Error(`Http error: code ${response.status} - ${response.statusText}`);
-                }
-                _options.response = response;
                 if (_options.transformer) {
                     let promise = Promise.resolve(response.text())
                     return promise.then(text => _options.transformer(text, _options))
                 }
                 else {
                     try {
+                        if (response.status === 204) { // No content
+                            skip=true;
+                            return null;
+                        }
                         return response.json();
                     }
                     catch(e) {
@@ -95,27 +100,34 @@ class $RekenBase {
                 }       
             })
             .then(json => {
-                if (typeof _options.reviver !== 'undefined') {
-                    const reviveObject = (obj) => {
-                        if (Array.isArray(obj)) {
-                            obj.forEach(o => {reviveObject(o)})
-                        }
-                        else if (typeof obj === 'object') {
-                            Object.keys(obj).forEach((key) => {obj[key] = _options.reviver(key, obj[key])})
-                        }
-                    }
-                    reviveObject(json);
-                }
-                savedJson = json;
                 _options['reken_rest_status'] = 'reken-rest-done';
                 elem.classList.add("reken-rest-done");
                 elem.classList.remove("reken-rest-busy");
+                if (json) {
+                    if (typeof _options.reviver !== 'undefined') {
+                        const reviveObject = (obj) => {
+                            if (Array.isArray(obj)) {
+                                obj.forEach(o => {reviveObject(o)})
+                            }
+                            else if (typeof obj === 'object') {
+                                Object.keys(obj).forEach((key) => {obj[key] = _options.reviver(key, obj[key])})
+                            }
+                        }
+                        reviveObject(json);
+                    }
+                    savedJson = json;
+                }
                 if (_options.callback && typeof _options.callback === 'function') {
                     _options.callback(_options, savedJson);
                 }
-                modelUpdate(json, skip)    
+                if (json !== null && _options.response.ok) {
+                    modelUpdate(json, skip);
+                }
+                else {
+                    reken.force_calculate();
+                }
             })
-            .catch(error => {
+            .catch(error => {   
                 elem.classList.add("reken-rest-error");
                 _options['reken_rest_status'] = 'reken-rest-error';
                 elem.classList.remove("reken-rest-busy");
@@ -129,7 +141,7 @@ class $RekenBase {
     static typedReturn(elem, value) {
         switch (elem.type) {
             case "checkbox":
-                if (elem.getAttribute('name')) {
+                if (elem.dataset.multi==='true') {
                     if (elem.checked && value.indexOf(elem.value) < 0)
                         value.push(elem.value);
                     if (!elem.checked && value.indexOf(elem.value) > -1)
@@ -295,16 +307,17 @@ class $RekenBase {
 
     static disableTimers(elem) {
         let count = 0
-        if (elem.hasOwnProperty('intervalID')) {
-            clearInterval(elem.intervalID);
-            delete elem.intervalID;
+        // Handles are kept per event id, a component and its instance can both have timers on one element
+        for (const id in elem.$intervals) {
+            clearInterval(elem.$intervals[id]);
             count++;
         }
-        if (elem.hasOwnProperty('timerID')) {
-            clearTimeout(elem.timerID);
-            delete elem.timerID;
-            count++
+        delete elem.$intervals;
+        for (const id in elem.$timers) {
+            clearTimeout(elem.$timers[id]);
+            count++;
         }
+        delete elem.$timers;
         let _children = elem.children;
         for (let i = 0; i < _children.length; i++) {
             count+=$RekenBase.disableTimers(_children[i])
@@ -327,7 +340,7 @@ class $RekenBase {
 // Generate code
 {   
     const reken = {}
-    reken.version = '0.11.0.0';
+    reken.version = '0.11.1.0';
     reken.routing_path;
 
     let componentRegistry = {}
@@ -504,10 +517,21 @@ class $RekenBase {
                         value = processExpression(value, varArray)
 
                         if (elem.type == 'checkbox') {
-                            if (elem.hasAttribute('name') || elem.hasAttribute('data-attr-name'))
-                                controlCode.third.push(indent + elemString + ".checked = " + value + ".indexOf(" + elemString + ".value) > -1");
-                            else
-                                controlCode.third.push(indent + elemString + ".checked = " + value);
+                          let multiCheckBox = false;
+                            if (elem.hasAttribute('name') || elem.hasAttribute('data-attr-name')) {
+                              const form = elem.closest('form');
+                              if (form)
+                                multiCheckBox = form.querySelectorAll(`input[name="${elem.getAttribute('name') || elem.getAttribute('data-attr-name')}"]`).length >= 2;
+                              else
+                                multiCheckBox = true;
+                            }
+                            if (multiCheckBox) {
+                              controlCode.third.push(indent + elemString + ".checked = " + value + ".indexOf(" + elemString + ".value) > -1");
+                            }
+                            else {
+                              controlCode.third.push(indent + elemString + ".checked = " + value);
+                            }
+                            elem.dataset.multi = multiCheckBox;
                         }
                         else if (elem.type == 'radio') {
                             if (elem.hasAttribute('name') || elem.hasAttribute('data-attr-name'))
@@ -725,9 +749,9 @@ class $RekenBase {
                                 'forContext': "let [$ctxIdx,$ctxElems] = $RekenBase.indexesInForAncestors(e.target);" + getEventContext(elem).contextString + ";",
                                 "refs" : refArray
                             })
-                            controlCode.third.push(`{const $l = ${elemString}`);
-                            controlCode.third.push(`if ((${condition}) && !$l.hasOwnProperty('timerID')) $l.timerID = setTimeout(()=>{this.${eventId}({'target':$l});delete $l.timerID;this.nextTick()}, ${delay})`);
-                            controlCode.third.push(`if (!(${condition}) && $l.hasOwnProperty('timerID')) {clearTimeout($l.timerID); delete $l.timerID}}`);
+                            controlCode.third.push(`{const $l = ${elemString}, $t = ($l.$timers ??= {})`);
+                            controlCode.third.push(`if ((${condition}) && !('${eventId}' in $t)) $t.${eventId} = setTimeout(()=>{this.${eventId}({'target':$l});delete $t.${eventId};this.nextTick()}, ${delay})`);
+                            controlCode.third.push(`if (!(${condition}) && '${eventId}' in $t) {clearTimeout($t.${eventId}); delete $t.${eventId}}}`);
                         }
                     }
                     break;
@@ -762,9 +786,9 @@ class $RekenBase {
                                 'forContext': "let [$ctxIdx,$ctxElems] = $RekenBase.indexesInForAncestors(e.target);" + getEventContext(elem).contextString + ";",
                                 "refs" : refArray
                             })
-                            controlCode.third.push(`{const $l = ${elemString}`);
-                            controlCode.third.push(`if ((${condition}) && !$l.hasOwnProperty('intervalID')) $l.intervalID = setInterval(()=>{this.${eventId}({'target':$l});this.nextTick()}, ${interval})`);
-                            controlCode.third.push(`if (!(${condition}) && $l.hasOwnProperty('intervalID')) {clearInterval($l.intervalID); delete $l.intervalID}}`);
+                            controlCode.third.push(`{const $l = ${elemString}, $t = ($l.$intervals ??= {})`);
+                            controlCode.third.push(`if ((${condition}) && !('${eventId}' in $t)) $t.${eventId} = setInterval(()=>{this.${eventId}({'target':$l});this.nextTick()}, ${interval})`);
+                            controlCode.third.push(`if (!(${condition}) && '${eventId}' in $t) {clearInterval($t.${eventId}); delete $t.${eventId}}}`);
                         }
                         break;
                     }
@@ -812,8 +836,7 @@ class $RekenBase {
                         const _rootItemCount = uniqueID("rootItemCount");
                         controlCode.third.push(indent+"const "+_rootItemCount+ " = " + _forRoot +".children.length/"+elem.children.length);
                         controlCode.third.push(indent+"for (let " + _forIndex + "=0;"+_forIndex+"<" + _forStop+";"+_forIndex+"++){");
-
-                        controlCode.third.push(indent+"let " + _var + "= {index:" + _forIndex + ", item:" + _arrayName + "[" + _forIndex + "+" + (start??"0") +"],itemIndex:"+_forIndex + "+" + (start??"0")+"}"); // Set the var context
+                        controlCode.third.push(indent+"let " + _var + "= {index:" + _forIndex + ", length:" + _forStop + ", itemLength:" + _arrayName + ".length, item:" + _arrayName + "[" + _forIndex + "+" + (start??"0") +"],itemIndex:"+_forIndex + "+" + (start??"0")+"}"); // Set the var context
                         
                         if (forVars.split(',').indexOf(_var)<0)
                             forVars += (forVars!=''?',':'') + _var
@@ -1766,7 +1789,10 @@ class $RekenBase {
                     }
                 })
                 .then((html) => {
-                    includeElem.innerHTML = html;
+//                    includeElem.innerHTML = html;
+                    const fragment = document.createRange().createContextualFragment(html);
+                    includeElem.appendChild(fragment);
+//
                     const pathArray = includeName.split('/');
                     if (pathArray.length>1) {
                         pathArray.pop();
@@ -1784,6 +1810,7 @@ class $RekenBase {
  
     const _rekenInit = () => {
         function getParsedHash(hash) {
+            hash = hash.split('?')[0];
             let routing_path = []
             if (hash.length>2) {
                 const path = hash.substring(2)
@@ -1795,6 +1822,7 @@ class $RekenBase {
         reken.routing_path = getParsedHash(window.location.hash);
 
         window.addEventListener('hashchange', (e) => {
+//            console.log('hashchange listener', window.location.hash);
             reken.routing_path = getParsedHash(window.location.hash);
             document.body.parentElement.$class.controller({})
         })
@@ -1885,6 +1913,9 @@ class $RekenBase {
                 processComponentReferences(document.body.parentElement);
             }
             _rekenInit();
+        })
+        .catch((error) => {
+            console.log('error', error);
         });
     }
 }

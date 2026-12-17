@@ -2,3 +2,4 @@
 **/settings.json
 **/*.code-workspace
 playground/**
+dist/**

@@ -324,6 +324,8 @@ function colorValue(v) {
         'rose-700':'rgb(190 18 60)',
         'rose-800':'rgb(159 18 57)',
         'rose-900':'rgb(136 19 55)',
+        'custom-black':'var(--custom-color-black)',
+        'custom-white':'var(--custom-color-white)',
         'custom-50':'var(--custom-color-50)',
         'custom-100':'var(--custom-color-100)',
         'custom-200':'var(--custom-color-200)',
@@ -374,6 +376,8 @@ const setCustomColors = (r,g,b) => {
     colors.forEach((c,i)=>{
         document.documentElement.style.setProperty(`--custom-color-${lightness[i]}`, c);
     })
+    document.documentElement.style.setProperty(`--custom-color-black`, darkMode?'rgb(255 255 255)':'rgb(0 0 0)');
+    document.documentElement.style.setProperty(`--custom-color-white`, darkMode?'rgb(0 0 0)':'rgb(255 255 255)');
 }
 
 const RGBToHSL = (r, g, b) => {
@@ -465,7 +469,7 @@ function marginValue(v) {
     return spacingValue(v)
 }
 function dimensionValue(v, k) {
-    if (v.indexOf('vh')>0||v.indexOf('vw')>0||v.indexOf('ch')>0)
+    if (v.indexOf('vh')>0||v.indexOf('vw')>0||v.indexOf('ch')>0||v.indexOf('dvh')>0)
         return v;
     if (v.startsWith('s')) return screenValues(v,k)
     if (['min','max','fit'].indexOf(v)>=0) return v+'-content';
@@ -701,6 +705,7 @@ const fontFamilyValue = (v) => (
 
 const rkncssMapping = {
     'ac': {t:"align-content:${sv};",vc:alignContentValue},
+    'acc': {t:"accent-color:${sv};",vc:colorValue},
     'ai': {t:"align-items:${sv};",vc:alignItemsValue},
     'an': {t:"animation:${sv};",vc:animationValue},
     'as': {t:"align-self:${sv};",vc:alignSelfValue},
@@ -711,7 +716,7 @@ const rkncssMapping = {
     'bcr': {t:"border-right-color:${sv};",vc:colorValue},
     'bcy': {t:"border-top-color:${sv};border-bottom-color:${sv};",vc:colorValue},
     'bct': {t:"border-top-color:${sv};",vc:colorValue},
-    'bcb': {t:"border-bottom-color:${sv};",vc:colorValue},
+    'bcb': {t:"border-bottom-color:${sv};",vc:colorValue},  
     'bgc': {t:"background-color: ${sv};",vc:colorValue},
     'bglg': {t:"background-image: linear-gradient(${sv}, var(--rkns-gradient-stops));",vc:gradientDirectionValue},
     'bggf': {t:"--rkns-gradient-from:${sv};--rkns-gradient-stops:var(--rkns-gradient-from),var(--rkns-gradient-to);",vc:colorValue},

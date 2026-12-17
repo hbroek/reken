@@ -1219,6 +1219,21 @@
     <input id="cp19_0cb" type="checkbox" data-value="doColor19_0"/><cp19circle id="cp19_0" color="${color19_0}"></cp19circle>
     <input id="cp19_1cb" type="checkbox" data-value="doColor19_1"/><cp19circle id="cp19_1" data-interval="1:doColor19_1:color19_1='pink';doColor19_1=false" id="cp19_1" color="${color19_1}"></cp19circle>
     <br>
+    <script>
+      // A component's own timer/interval and one added on the instance share an element
+      var own50 = false, inst50 = false, ownCount50 = 0, instCount50 = 0;
+      var own51 = false, inst51 = false, ownCount51 = 0, instCount51 = 0, show51 = true;
+    </script>
+    <template data-component="cp50timer">
+      <div data-timer="100:own50:ownCount50++;own50=false"></div>
+    </template>
+    <cp50timer id="cp50" data-timer="100:inst50:instCount50++;inst50=false"></cp50timer>
+    <template data-component="cp51interval">
+      <div data-interval="100:own51:ownCount51++"></div>
+    </template>
+    <div data-if="show51">
+      <cp51interval id="cp51" data-interval="100:inst51:instCount51++"></cp51interval>
+    </div>
   <hr>
   <template data-component="cp20route">
     <div>
@@ -1665,7 +1680,7 @@
       let inb1 = false;
       let ini1 = 0;
 
-      let inb2 = true;
+      let inb2 = false;
 
       let inb3 = false;
 
@@ -3820,7 +3835,58 @@
 
         cp19_1cb.checked = true;
         cp19_1cb.dispatchEvent(new Event('change'));
-        await waitFor(200, () => cp19_1.textContent =='pink')        
+        await waitFor(200, () => cp19_1.textContent =='pink')
+      })
+    })
+
+    describe('data-component timers and intervals on the same element', () => {
+      const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+      // Recalculate much more often than the timer delay, so a restarted timer never fires
+      const whileRecalculating = async (ms) => {
+        const recalc = setInterval(() => reken.force_calculate(), 10)
+        await sleep(ms)
+        clearInterval(recalc)
+      }
+
+      afterEach(() => {
+        own50 = inst50 = own51 = inst51 = false
+        show51 = true
+        reken.force_calculate()
+      })
+
+      it('instance timer fires while the page keeps recalculating', async () => {
+        instCount50 = 0
+        inst50 = true
+        await whileRecalculating(400)
+        expect(instCount50).to.equal(1)
+      })
+      it('component timer fires while the page keeps recalculating', async () => {
+        ownCount50 = 0
+        own50 = true
+        await whileRecalculating(400)
+        expect(ownCount50).to.equal(1)
+      })
+      it('instance interval fires while the page keeps recalculating', async () => {
+        instCount51 = 0
+        inst51 = true
+        await whileRecalculating(400)
+        expect(instCount51).to.be.above(1)
+      })
+      it('component interval fires while the page keeps recalculating', async () => {
+        ownCount51 = 0
+        own51 = true
+        await whileRecalculating(400)
+        expect(ownCount51).to.be.above(1)
+      })
+      it('hiding the element stops both intervals', async () => {
+        own51 = inst51 = true
+        reken.force_calculate()
+        show51 = false
+        reken.force_calculate()
+        ownCount51 = instCount51 = 0
+        await sleep(300)
+        expect(ownCount51).to.equal(0)
+        expect(instCount51).to.equal(0)
       })
     })
 

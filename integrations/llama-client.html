@@ -7,77 +7,104 @@
       font-family: Inter "Clear Sans", "Helvetica Neue", Arial, sans-serif;
       font-size: calc(1rem + 0.25vw);
       line-height: 1.5;
-      max-width:80dvw;
-      margin:auto;
+      max-width: 80dvw;
+      margin: auto;
     }
+
     .busy {
       background-color: azure;
     }
+
     .infinite {
-      display:inline-block;
+      display: inline-block;
       animation: spin 1s linear infinite reverse;
     }
+
     @keyframes spin {
-      from {transform: rotate(0deg);}
+      from {
+        transform: rotate(0deg);
+      }
+
       to {
-        transform: rotate(360deg);  
+        transform: rotate(360deg);
       }
     }
+
     .primary {
-  background-color: #4D7CF6;
-  color: #FFFFFF;
-}
+      background-color: #4D7CF6;
+      color: #FFFFFF;
+    }
 
-.secondary {
-  background-color: #E8EDF0;
-  color: #333333;
-}
+    .secondary {
+      background-color: #E8EDF0;
+      color: #333333;
+    }
 
-.button-primary {
-  display: inline-block;
-  padding: 12px 24px;
-  border-radius: 4px;
-  background-color: #4D7CF6;
-  color: #FFFFFF;
-  cursor: pointer;
-}
+    .button-primary {
+      display: inline-block;
+      padding: 12px 24px;
+      border-radius: 4px;
+      background-color: #4D7CF6;
+      color: #FFFFFF;
+      cursor: pointer;
+    }
 
-.button-primary:active, .button-secondary:active {
-  transform: scale(0.9);
-}
+    .button-primary:active,
+    .button-secondary:active {
+      transform: scale(0.9);
+    }
 
-.button-secondary {
-  display: inline-block;
-  padding: 12px 24px;
-  border-radius: 4px;
-  background-color: #E8EDF0;
-  color: #333333;
-}
+    .button-secondary {
+      display: inline-block;
+      padding: 12px 24px;
+      border-radius: 4px;
+      background-color: #E8EDF0;
+      color: #333333;
+    }
 
-.input-field {
-  padding: 16px;
-  font-size: 18px;
-  width: 100%;
-  border: none;
-  border-radius: 4px;
-  background-color: #F7F7F7;
-}
+    .input-field {
+      padding: 16px;
+      font-size: 18px;
+      width: 100%;
+      border: none;
+      border-radius: 4px;
+      background-color: #F7F7F7;
+    }
 
-.input-label {
-  display: block;
-  margin-bottom: 8px;
-}
+    .input-label {
+      display: block;
+      margin-bottom: 8px;
+    }
 
-.container {
-  max-width: 800px;
-  margin: 32px auto;
-  padding: 24px;
-  background-color: #FFFFFF;
-  border-radius: 4px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-}
+    .container {
+      max-width: 800px;
+      margin: 32px auto;
+      padding: 24px;
+      background-color: #FFFFFF;
+      border-radius: 4px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    }
 
+    @font-face {
+      font-family: 'FontWithASyntaxHighlighter';
+      src:
+        url('../assets/FontWithASyntaxHighlighter-Regular.woff2') format('woff2');
+    }
 
+    pre.code {  
+      font-family: "FontWithASyntaxHighlighter", monospace;
+      padding: 1em;
+      display:block;
+      border-radius:1em;
+      background-color: black;
+      color: white;
+      overflow: scroll;
+    }
+    code {
+      font-family: "FontWithASyntaxHighlighter", monospace;
+      background-color: black;
+      color: white;
+    }
 
   </style>
 </head>
@@ -91,34 +118,53 @@
       <summary>
         Llama Instance: <span data-text="${SERVER_URL} / ${MODEL}"></span>
       </summary>
-      <label class="input-label">Server URL: <input class="input-field" type="url" data-value="SERVER_URL" data-on-change="localStorage.setItem('server',SERVER_URL)"/></label>
-      <label class="input-label">Model: <input class="input-field" type="text" data-value="MODEL" data-on-change="localStorage.setItem('model',MODEL)"/></label>
+      <label class="input-label">Server URL: <input class="input-field" type="url" data-value="SERVER_URL"
+          data-on-change="localStorage.setItem('server',SERVER_URL)" /></label>
+      <label class="input-label">Model: <input class="input-field" type="text" data-value="MODEL"
+          data-on-change="localStorage.setItem('model',MODEL)" /></label>
     </details>
     <label for="prompt" class="input-label">Prompt:</label>
-    <textarea id="prompt" style="width:100%;box-sizing: border-box;" class="input-field" data-value="promptString"></textarea>
-    <nav  style="display:flex;flex-direction: row; gap:0.5rem; justify-content: end;">
+    <textarea id="prompt" style="width:100%;box-sizing: border-box;" class="input-field"
+      data-value="promptString"></textarea>
+    <nav style="display:flex;flex-direction: row; gap:0.5rem; justify-content: end;">
       <button type="button" data-if="!busy" class="button-primary"
         data-action="answer='';busy=true;fetchOptions.fetch=true;body.prompt=promptString;fetchOptions.body=JSON.stringify(body);">OK</button>
       <button type="button" data-if="busy" class="button-primary"
         data-action="abortController.abort();busy=false;">Cancel</button>
-      <button type="button" class="button-primary" data-action="answer='';getAsyncPrompt(promptString)">Async fetch</button>
+      <button type="button" class="button-primary" data-action="answer='';tokenCount=0;getAsyncPrompt(promptString)">Async
+        fetch</button>
       <button type="button" class="button-secondary" data-action="copyAnswer()">Copy</button>
     </nav>
     <div data-rest="answer:response:http://${SERVER_URL}/api/generate" data-rest-options="fetchOptions">
       <div data-class="busy">
-        <span data-text="${answer}"></span>
+        <mark-down converter="snarkdown" text="${answer}"></mark-down>
         <span data-if="busy" class="infinite">↺</span>
       </div>
       <sup data-text="${Date.now()-timer}ms"></sup>
+      <sup data-text="${tokenCount} tokens"></sup>
+      <sup data-text="${(tokenCount/(Date.now()-timer)*1000).toFixed(0)} Tokens/sec"></sup>
     </div>
   </main>
-  <!--#include virtual="footer.html" -->
-
 </body>
+
+<script type="module">
+  import snarkdown from 'https://unpkg.com/snarkdown@2.0.0/dist/snarkdown.modern.js';
+  window.snarkdown = snarkdown;
+</script>
+<template data-component="mark-down" data-arg-converter data-arg-text>
+  <script>
+    let mdElem
+  </script>
+  
+  <div data-timer="100:typeof converter!='function':">
+  <div data-if="typeof converter!='function'" data-ref="mdElem"><slot>**Henry**</slot></div>
+  <div data-html="${typeof converter=='function'?converter(text?text:mdElem.textContent.split('\n').map((e)=>e.trim()).join('\n')):''}"></div>
+  </div>
+</template>
 <script>
-  let SERVER_URL = localStorage.getItem('server')??'127.0.0.1:11434';
+  let SERVER_URL = localStorage.getItem('server') ?? '127.0.0.1:11434';
   // const SERVER_URL = 'localhost:11434';
-  let MODEL = localStorage.getItem('model')??'llama3';
+  let MODEL = localStorage.getItem('model') ?? 'llama3';
   let promptString = '10*20=';
   const abortController = new AbortController();
   const signal = abortController.signal;
@@ -129,7 +175,7 @@
     "fetch": false,
     "method": "POST",
     "body": '',
-    "callback": ()=>{busy=false;},
+    "callback": () => { busy = false; },
     "signal": signal
   }
   let body = {
@@ -139,23 +185,23 @@
   let answer = '';
   let busy = false;
   let timer = Date.now();
+  let tokenCount = 0;
 
 
   function copyAnswer() {
     navigator.clipboard.writeText(answer);
-  } 
+  }
 
   function getAsyncPrompt(prompt) {
     busy = true;
     timer = Date.now();
     getAsyncStream(prompt).then(
       console.log('done')
-    ) 
+    )
   }
 
   async function getAsyncStream(prompt) {
-    // const r = await fetch(`http://localhost:11434/api/generate`, {
-  const r = await fetch(`http://${SERVER_URL}/api/generate`, {
+    const r = await fetch(`http://${SERVER_URL}/api/generate`, {
       method: "POST",
       body: JSON.stringify({
         "prompt": prompt,
@@ -168,16 +214,6 @@
       },
     });
     fetchStream(r.body);
-    // for await (const chunk of r.body) {
-    //   let {count, done} = processChunk(chunk)
-    //   if (count>0)
-    //     reken.force_calculate();
-    //   if (done) {
-    //     busy = false;
-    //     reken.force_calculate();
-    //     break;
-    //   }
-    // }
 
     function processChunk(chunk) {
       let chunkString = new TextDecoder().decode(chunk);
@@ -188,11 +224,13 @@
           continue
         let token = JSON.parse(line);
 
-        if (!token.done)
+        if (!token.done) {
           answer += token.response;
+        tokenCount += 1;
+        }
       }
     }
-    
+
     function fetchStream(stream) {
       const reader = stream.getReader();
       let charsReceived = 0;
@@ -221,21 +259,3 @@
 <script src="../src/reken.js"></script>
 
 </html>
-
-
-<!--
-Ollama has a REST API for running and managing models.
-
-Generate a response
-
-curl http://192.168.0.119:11436/api/generate -d '{
-  "model": "llama3",
-  "prompt":"Why is the sky blue?"
-}'
-Chat with a model
-
-curl http://192.168.0.119:11436/api/pull -d '{
-  "name": "llama3"
-}'
-
--->
