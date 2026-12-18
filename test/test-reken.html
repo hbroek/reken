@@ -3870,10 +3870,12 @@
 
     describe('data-component timers and intervals on the same element', () => {
       const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
-      // Recalculate much more often than the timer delay, so a restarted timer never fires
-      const whileRecalculating = async (ms) => {
+      // Recalculate much more often than the timer delay, so a restarted timer never fires.
+      // Stops as soon as isDone() is true, or after ms, so a busy machine only makes the test slower.
+      const whileRecalculating = async (isDone, ms = 1500) => {
         const recalc = setInterval(() => reken.force_calculate(), 10)
-        await sleep(ms)
+        const end = Date.now() + ms
+        while (!isDone() && Date.now() < end) await sleep(20)
         clearInterval(recalc)
       }
 
@@ -3886,25 +3888,25 @@
       it('instance timer fires while the page keeps recalculating', async () => {
         instCount50 = 0
         inst50 = true
-        await whileRecalculating(400)
+        await whileRecalculating(() => instCount50 >= 1)
         expect(instCount50).to.equal(1)
       })
       it('component timer fires while the page keeps recalculating', async () => {
         ownCount50 = 0
         own50 = true
-        await whileRecalculating(400)
+        await whileRecalculating(() => ownCount50 >= 1)
         expect(ownCount50).to.equal(1)
       })
       it('instance interval fires while the page keeps recalculating', async () => {
         instCount51 = 0
         inst51 = true
-        await whileRecalculating(400)
+        await whileRecalculating(() => instCount51 >= 2)
         expect(instCount51).to.be.above(1)
       })
       it('component interval fires while the page keeps recalculating', async () => {
         ownCount51 = 0
         own51 = true
-        await whileRecalculating(400)
+        await whileRecalculating(() => ownCount51 >= 2)
         expect(ownCount51).to.be.above(1)
       })
       it('hiding the element stops both intervals', async () => {
@@ -4384,6 +4386,40 @@
       })
       it('accepts dvh dimensions', () => {
         expect(rknCSS('h:50dvh')).to.equal('height:50dvh;')
+      })
+    })
+
+    describe('isEventHandler matches whole event ids', () => {
+      // Event ids are $<event><counter>, so $click5 is a prefix of $click52
+      const owner = (id, attrs = {}) => {
+        const elem = document.createElement('div')
+        elem.dataset.event_click = id
+        for (const [name, value] of Object.entries(attrs)) elem.setAttribute(name, value)
+        return elem
+      }
+      it('does not match an id that only starts the same', () => {
+        expect($RekenBase.isEventHandler(owner('$click52'), 'click', '$click5')).to.be.false
+        expect($RekenBase.isEventHandler(owner('$click12'), 'click', '$click1')).to.be.false
+        expect($RekenBase.isEventHandler(owner('$click100:$click7:'), 'click', '$click10')).to.be.false
+      })
+      it('does not match an id that only ends the same', () => {
+        expect($RekenBase.isEventHandler(owner('$click25'), 'click', '$click5')).to.be.false
+      })
+      it('matches a single id and an id in a list', () => {
+        expect($RekenBase.isEventHandler(owner('$click5'), 'click', '$click5')).to.be.true
+        expect($RekenBase.isEventHandler(owner('$click4:$click5:$click6:'), 'click', '$click5')).to.be.true
+      })
+      it('keeps looking in the parents when a child only has a similar id', () => {
+        const parent = owner('$click5')
+        const child = owner('$click52')
+        parent.appendChild(child)
+        expect($RekenBase.isEventHandler(child, 'click', '$click5')).to.be.true
+      })
+      it('stops at a disabled parent even when a child has a similar id', () => {
+        const parent = owner('$click5', {disabled: ''})
+        const child = owner('$click52')
+        parent.appendChild(child)
+        expect($RekenBase.isEventHandler(child, 'click', '$click5')).to.be.false
       })
     })
 

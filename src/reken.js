@@ -225,7 +225,7 @@ class $RekenBase {
 
     static isEventHandler(elem, eventType, eventId) {
         const eventName = 'event_'+eventType;
-        if (elem.dataset[eventName] && elem.dataset[eventName].indexOf(eventId)>=0) {
+        if (elem.dataset[eventName] && elem.dataset[eventName].split(':').includes(eventId)) {
             return !(elem.hasAttribute('disabled') || elem.hasAttribute('readonly'));
         }
         if (elem.parentElement == null)
