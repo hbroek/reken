@@ -71,14 +71,19 @@ class $RekenBase {
         elem.classList.remove("reken-rest-error", "reken-rest-done");
         let skip = false;
         let savedJson = null;
+        // Forget the error of a previous call
+        delete _options.errorMessage;
+        delete _options.errorBody;
         fetch(_url, _options)
             .then(response => {
                 _options.response = response;
                 if (!response.ok) {
                     skip = true;
-                    let promise = response.json()
-                    return promise.then(obj => {
-                        _options.errorBody = obj
+                    // Keep the error body as JSON when it is, otherwise as the raw text
+                    return response.text().then(text => {
+                        try { _options.errorBody = JSON.parse(text) }
+                        catch (e) { _options.errorBody = text }
+                    }, () => {}).then(() => {
                         throw new Error(`Network response was not ok, code ${response.status} - ${response.statusText}`);
                     })
                 }
@@ -128,6 +133,7 @@ class $RekenBase {
                 }
             })
             .catch(error => {   
+                _options.errorMessage = error.message;
                 elem.classList.add("reken-rest-error");
                 _options['reken_rest_status'] = 'reken-rest-error';
                 elem.classList.remove("reken-rest-busy");

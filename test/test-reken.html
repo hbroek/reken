@@ -30,6 +30,9 @@
   <script src="lib/mocha.js"></script> -->
 
 
+  <script src="../src/reken-css.js"></script>
+  <script>rknCSS('')</script>
+
   <script class="mocha-init">
     mocha.setup('bdd');
     mocha.checkLeaks();
@@ -1815,6 +1818,32 @@
     <div data-include="includes/library2.html"></div>
     <sub-lib2 id="sdi2"></sub-lib2>
     <div id="il0" data-include="includes/library3.html"></div>
+  </section>
+  <hr>
+
+  <!-- 0.11.1.0 features -->
+  <section>
+    <script>
+      var single60 = true;
+      var multi61 = ['b'];
+      var rows62 = [{done: true}, {done: false}];
+      var arr63 = ['a', 'b', 'c', 'd', 'e'];
+    </script>
+    <form><input id="cb60" type="checkbox" name="single60" data-value="single60"></form>
+    <form id="cb61">
+      <input type="checkbox" name="multi61" value="a" data-value="multi61">
+      <input type="checkbox" name="multi61" value="b" data-value="multi61">
+    </form>
+    <div id="cb62" data-for="r62:rows62">
+      <form><input type="checkbox" name="done62" data-value="r62.item.done"></form>
+    </div>
+    <ul id="for63" data-for="v63:arr63">
+      <li data-text="${v63.length}/${v63.itemLength}"></li>
+    </ul>
+    <ul id="for64" data-for="v64:arr63:1:4">
+      <li data-text="${v64.length}/${v64.itemLength}"></li>
+    </ul>
+    <div data-include="includes/library4.html"></div>
   </section>
   <hr>
 
@@ -4220,6 +4249,144 @@
         if (ref!='' && _instance[ref]) _instance[ref](event)
       }
     }
+    describe('single and multiple checkboxes in a form', () => {
+      it('single named checkbox is a boolean', () => {
+        const cb = $('cb60')
+        expect(cb.checked).to.be.true
+        cb.click()
+        expect(single60).to.equal(false)
+        cb.click()
+        expect(single60).to.equal(true)
+      })
+      it('checkboxes sharing a name are a list', () => {
+        const [a, b] = $('cb61').querySelectorAll('input')
+        expect([a.checked, b.checked]).to.deep.equal([false, true])
+        a.click()
+        expect(multi61).to.deep.equal(['b', 'a'])
+        b.click()
+        expect(multi61).to.deep.equal(['a'])
+      })
+      it('single checkbox in a form inside data-for is a boolean per row', () => {
+        const boxes = $('cb62').querySelectorAll('input')
+        expect([...boxes].map(box => box.checked)).to.deep.equal([true, false])
+        boxes[1].click()
+        expect(rows62[1].done).to.equal(true)
+        boxes[0].click()
+        expect(rows62[0].done).to.equal(false)
+      })
+    })
+
+    describe('data-for length and itemLength', () => {
+      const texts = (id) => [...$(id).querySelectorAll('li')].map(li => li.textContent)
+      it('both equal the array length without a range', () => {
+        expect(texts('for63')).to.deep.equal(Array(5).fill('5/5'))
+      })
+      it('length is the number of rendered items with a range', () => {
+        expect(texts('for64')).to.deep.equal(Array(3).fill('3/5'))
+      })
+    })
+
+    describe('data-include scripts', () => {
+      it('runs a script in the included file', () => {
+        expect(window.includedScriptResult).to.equal('script ran')
+      })
+    })
+
+    describe('route with a query string', () => {
+      it('ignores ?query when matching a route', async () => {
+        await waitForNewHash('#/new')
+        await waitForNewHash('#/rt1?page=2')
+        await waitFor(2000, () => getComputedStyle($('rt1')).display != 'none')
+        expect($('rt1')).to.be.displayed
+      })
+    })
+
+    describe('data-rest error and empty responses', () => {
+      const realFetch = window.fetch
+      afterEach(() => { window.fetch = realFetch })
+
+      // Answers the next REST call with the given response and waits for it to finish
+      const restCall = async (status, body) => {
+        window.fetch = async () => new Response(body, {status})
+        const elem = document.createElement('div')
+        const result = {elem, options: {}, updates: 0}
+        await new Promise(resolve => {
+          result.options.callback = resolve
+          $RekenBase.processRestCall(elem, 'stubbed', result.options, () => result.updates++)
+        })
+        return result
+      }
+
+      it('keeps the JSON body of an error response in errorBody', async () => {
+        const {elem, options, updates} = await restCall(400, '{"message":"bad input"}')
+        expect(options.errorBody).to.deep.equal({message: 'bad input'})
+        expect(options.errorMessage).to.contain('400')
+        expect(options.reken_rest_status).to.equal('reken-rest-error')
+        expect(elem).to.have.class('reken-rest-error')
+        expect(updates).to.equal(0)
+      })
+      it('keeps an error body that is not JSON as text', async () => {
+        const {options, updates} = await restCall(500, '<h1>Server error</h1>')
+        expect(options.errorBody).to.equal('<h1>Server error</h1>')
+        expect(options.errorMessage).to.contain('500')
+        expect(options.reken_rest_status).to.equal('reken-rest-error')
+        expect(options.response.status).to.equal(500)
+        expect(updates).to.equal(0)
+      })
+      it('sets errorMessage when the request itself fails', async () => {
+        window.fetch = async () => { throw new TypeError('Failed to fetch') }
+        const options = {}
+        await new Promise(resolve => {
+          options.callback = resolve
+          $RekenBase.processRestCall(document.createElement('div'), 'stubbed', options, () => {})
+        })
+        expect(options.errorMessage).to.equal('Failed to fetch')
+        expect(options.reken_rest_status).to.equal('reken-rest-error')
+      })
+      it('clears the error of a previous call when the next call succeeds', async () => {
+        const options = {errorMessage: 'old', errorBody: 'old'}
+        window.fetch = async () => new Response('{"ok":true}', {status: 200})
+        await new Promise(resolve => {
+          options.callback = resolve
+          $RekenBase.processRestCall(document.createElement('div'), 'stubbed', options, () => {})
+        })
+        expect(options).not.to.have.property('errorMessage')
+        expect(options).not.to.have.property('errorBody')
+        expect(options.reken_rest_status).to.equal('reken-rest-done')
+      })
+      it('treats 204 No Content as done without updating the model', async () => {
+        const {elem, options, updates} = await restCall(204, null)
+        expect(options.reken_rest_status).to.equal('reken-rest-done')
+        expect(elem).not.to.have.class('reken-rest-error')
+        expect(updates).to.equal(0)
+      })
+    })
+
+    describe('reken-css additions', () => {
+      it('acc sets the accent colour', () => {
+        expect(rknCSS('acc:custom-500')).to.equal('accent-color:var(--custom-color-500);')
+      })
+      it('custom-black and custom-white follow dark mode', () => {
+        expect(rknCSS('acc:custom-black')).to.equal('accent-color:var(--custom-color-black);')
+        expect(rknCSS('acc:custom-white')).to.equal('accent-color:var(--custom-color-white);')
+        const root = document.documentElement
+        const style = root.getAttribute('style')
+        const mode = darkMode
+        const read = () => ['black', 'white'].map(name => root.style.getPropertyValue(`--custom-color-${name}`))
+        darkMode = false
+        setCustomColors(0, 0, 255)
+        expect(read()).to.deep.equal(['rgb(0 0 0)', 'rgb(255 255 255)'])
+        darkMode = true
+        setCustomColors(0, 0, 255)
+        expect(read()).to.deep.equal(['rgb(255 255 255)', 'rgb(0 0 0)'])
+        darkMode = mode
+        style === null ? root.removeAttribute('style') : root.setAttribute('style', style)
+      })
+      it('accepts dvh dimensions', () => {
+        expect(rknCSS('h:50dvh')).to.equal('height:50dvh;')
+      })
+    })
+
     // Run the mocha tests
     mocha.run();
   }
