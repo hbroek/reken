@@ -157,7 +157,7 @@
   </script>
   
   <div data-timer="100:typeof converter!='function':">
-  <div data-if="typeof converter!='function'" data-ref="mdElem"><slot>**Henry**</slot></div>
+  <div data-if="typeof converter!='function'" data-ref="mdElem"><slot></slot></div>
   <div data-html="${typeof converter=='function'?converter(text?text:mdElem.textContent.split('\n').map((e)=>e.trim()).join('\n')):''}"></div>
   </div>
 </template>
