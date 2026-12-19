@@ -3,29 +3,53 @@
      counter.count is live, and the page redraws after every call to a function of the module,
      also after an async function has finished. The module itself is read-only for the page:
      change its state by calling its functions. -->
-<html data-import="counter:./esm-counter.mjs">
+<html lang="en" data-import="counter:./esm-counter.mjs">
+
 <head>
-  <meta charset="utf-8">
-  <title>Reken with an ES module</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 30rem; margin: 2rem auto; }
-    .count { font-size: 3rem; }
-    button { font-size: 1.2rem; margin-right: .3rem; }
-  </style>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0' >
+    <link rel="stylesheet" href="https://unpkg.com/mvp.css">
+    <link rel="stylesheet" href="../assets/reken.css"/>
+    <title>Reken - ES module counter</title>
+    <style>
+        section.buttons {
+            display: flex;
+            justify-content: center;
+            gap: 0.5em;
+        }
+    </style>
 </head>
 <body>
-  <h1>Counter from <code>esm-counter.mjs</code></h1>
-  <div class="count" data-text="${counter.count}"></div>
-  <p data-text="${counter.isEven() ? 'even' : 'odd'} - step ${counter.step}"></p>
-  <button data-action="counter.decrement()">-</button>
-  <button data-action="counter.increment()">+</button>
-  <button data-action="counter.incrementLater()">+ in 1 second</button>
-  <button data-action="counter.reset()">Reset</button>
-  <p>
-    <button data-action="counter.setStep(1)">Step 1</button>
-    <button data-action="counter.setStep(5)">Step 5</button>
-  </p>
+    <header>
+        <h1>Reken - ES module counter</h1>
+        <source-code sourceurl="document.location.href"></source-code>
+    </header>
 
-  <script src="../src/reken.js"></script>
+    <main>
+        <section>
+            <h2 data-text="Count: ${counter.count}"></h2>
+        </section>
+        <section>
+            <div data-text="${counter.isEven() ? 'Even' : 'Odd'}, step ${counter.step}"></div>
+        </section>
+        <section class="buttons">
+            <button data-action="counter.decrement()" type="button">-</button>
+            <button data-action="counter.increment()" type="button">+</button>
+            <button data-action="counter.incrementLater()" type="button">+ in 1 second</button>
+            <button data-action="counter.reset()" type="button">Reset</button>
+        </section>
+        <section class="buttons">
+            <button data-action="counter.setStep(1)" type="button">Step 1</button>
+            <button data-action="counter.setStep(5)" type="button">Step 5</button>
+        </section>
+        <section>
+            <div>The state and the functions come from <code>esm-counter.mjs</code>, loaded with <code>data-import</code>.</div>
+        </section>
+    </main>
 </body>
+
+<div data-include="includes/demo-lib.html"></div>
+
+<script src="../src/reken.js"></script>
 </html>

@@ -10,6 +10,7 @@
     {"name": "dialog.html", "tags":["data-component","data-arg-","data-value", "data-on-", "data-var"]},
     {"name": "dynamic-table.html", "tags":["data-rest","data-for","data-text", "data-var"]},
     {"name": "edit-array-data.html", "tags":["data-for","data-attr-","data-value","data-text", "data-var"]},
+    {"name": "esm-counter.html", "tags":["data-import","data-text","data-action"]},
     {"name": "file-open.html", "tags":["data-value","data-if","data-text", "data-var"]},
     {"name": "filter-table.html", "tags":["data-calc","data-on-","data-text","data-for","data-rest", "data-var"]},
     {"name": "game-of-life.html", "tags":["data-text","data-interval","data-for","data-action","data-class","data-if"]},
