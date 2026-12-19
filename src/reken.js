@@ -50,12 +50,25 @@ class $RekenBase {
         }
     }
 
+    // True while a controller is running, bindings are evaluated then. Wrapped module functions use it to tell
+    // a call from a binding (no recalculation wanted) from a call from an event handler.
+    static calculating = false
+    static runController(instance) {
+        const wasCalculating = $RekenBase.calculating
+        $RekenBase.calculating = true
+        try {
+            instance.controller({})
+        } finally {
+            $RekenBase.calculating = wasCalculating
+        }
+    }
+
     // Run the controller for the first time and dispatch rekenready.
     // A ReferenceError while the page is still loading is most likely a global that a deferred or module
     // script has not defined yet; those run just before DOMContentLoaded, so try once more then.
     static firstControllerRun(instance) {
         const run = () => {
-            instance.controller({})
+            $RekenBase.runController(instance)
             document.body.dispatchEvent(new CustomEvent('rekenready', {}))
             $RekenBase.resolveReady?.()
         }
@@ -1933,7 +1946,7 @@ class $RekenBase {
     }
     /* Force executing the controller, only call as last resort for example after async model updates */
     reken.force_calculate = () => {
-        document.body.parentElement.$class.controller({})
+        $RekenBase.runController(document.body.parentElement.$class)
     }
     reken.forceCalculate = () => {
         console.warn('reken.forceCalculate is deprecated; please use reken.force_calculate. [as of 0.9.2]')
@@ -1968,6 +1981,67 @@ class $RekenBase {
             releaseManualHold = null
         }
     }
+    // data-import on the html element: name:path pairs, separated by white space.
+    //   <html data-import="counter:./counter.mjs stats:./stats.mjs">
+    // Every module is loaded before Reken starts and its namespace is published as a global with the given
+    // name, so a template can use counter.count and counter.increment().
+    // A call to a function of the module from a template schedules a recalculation, after the returned promise
+    // has settled when it is an async function, so the page follows without calling reken.force_calculate().
+    const scheduleRecalculation = () => {
+        document.body.parentElement.$class?.nextTick()
+    }
+    const wrapNamespace = (namespace) => {
+        const wrappers = new WeakMap()
+        return new Proxy(namespace, {
+            get(target, property) {
+                const value = target[property]
+                if (typeof value !== 'function')
+                    return value
+                if (!wrappers.has(value)) {
+                    wrappers.set(value, function (...args) {
+                        const result = value.apply(target, args)
+                        // A binding that calls a function runs inside a recalculation, do not start another one
+                        if (!$RekenBase.calculating) {
+                            if (result && typeof result.then === 'function')
+                                result.then(scheduleRecalculation, scheduleRecalculation)
+                            scheduleRecalculation()
+                        }
+                        return result
+                    })
+                }
+                return wrappers.get(value)
+            }
+        })
+    }
+    const importModules = async (specification) => {
+        const entries = specification.trim().split(/\s+/).filter(entry => entry !== '')
+        await Promise.all(entries.map(async (entry) => {
+            const colon = entry.indexOf(':')
+            const name = colon > 0 ? entry.substring(0, colon) : ''
+            const path = entry.substring(colon + 1)
+            if (!/^[A-Za-z_$][\w$]*$/.test(name) || path === '') {
+                console.warn(`reken data-import: "${entry}" is not a name:path pair with a valid name, it is skipped`)
+                return
+            }
+            if (name in globalThis) {
+                console.warn(`reken data-import: "${name}" already exists as a global, it is skipped`)
+                return
+            }
+            let namespace
+            try {
+                // Resolve against the page, import() alone would resolve against this script
+                namespace = await import(new URL(path, document.baseURI).href)
+            } catch (error) {
+                console.error(`reken data-import: could not load "${name}" from ${path}`, error)
+                return
+            }
+            if (name in globalThis) {
+                console.warn(`reken data-import: "${name}" was defined while its module loaded, it is skipped`)
+                return
+            }
+            globalThis[name] = wrapNamespace(namespace)
+        }))
+    }
     const waitForHolds = async () => {
         // Module scripts run after the page has been parsed, so give them the chance to call reken.hold first.
         // A module script that comes after this script in the page cannot be seen yet: mark the page with
@@ -1992,6 +2066,9 @@ class $RekenBase {
     globalThis.$RekenBase = $RekenBase;
 
     if (!isServerGenerated()) {
+        const importSpecification = document.documentElement.getAttribute('data-import')
+        if (importSpecification)
+            reken.hold(importModules(importSpecification))
         processIncludes(document.body.parentElement)
         .then(waitForHolds)
         .then((result) => {

@@ -4612,6 +4612,79 @@
           expect(page.win.readyAt, 'rekenready').to.be.at.most(page.win.domReadyAt)
         })
       })
+
+      describe('data-import', () => {
+        it('loads the module and makes its named exports available under the given name', async () => {
+          const page = await loadFixture('import-basic.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.doc.getElementById('count')).to.have.text('0')
+          expect(page.doc.getElementById('step')).to.have.text('1')
+          expect(page.win.logged, 'logged').to.have.length(0)
+        })
+        it('resolves the path against the page and not against reken.js', async () => {
+          // reken.js lives in ../../src, so './modules/counter.mjs' only exists next to the page
+          const page = await loadFixture('import-basic.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.win.logged.filter(entry => entry.channel === 'error'), 'errors').to.have.length(0)
+        })
+        it('makes the default export available as .default', async () => {
+          const page = await loadFixture('import-basic.html')
+          expect(page.doc.getElementById('label')).to.have.text('Counter')
+        })
+        it('keeps exported values live and updates the page after a call from a template', async () => {
+          const page = await loadFixture('import-basic.html')
+          page.doc.getElementById('inc').click()
+          await wait(100)
+          expect(page.doc.getElementById('count')).to.have.text('1')
+          page.doc.getElementById('inc').click()
+          page.doc.getElementById('inc').click()
+          await wait(100)
+          expect(page.doc.getElementById('count')).to.have.text('3')
+        })
+        it('updates the page when an async function called from a template has finished', async () => {
+          const page = await loadFixture('import-basic.html')
+          page.doc.getElementById('later').click()
+          await wait(300)
+          expect(page.doc.getElementById('count')).to.have.text('1')
+        })
+        it('keeps modules with the same export name apart', async () => {
+          const page = await loadFixture('import-two-modules.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.doc.getElementById('out')).to.have.text('1 2')
+        })
+        it('waits for a module that uses top-level await', async () => {
+          const page = await loadFixture('import-slow.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.doc.getElementById('out')).to.have.text('slow value')
+          expect(page.win.readyAt, 'rekenready').to.be.at.least(page.win.slowSettledAt)
+          expect(page.win.logged, 'logged').to.have.length(0)
+        })
+        it('logs a module that cannot be loaded and starts anyway', async () => {
+          const page = await loadFixture('import-missing.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.doc.getElementById('out')).to.have.text('0')
+          const entries = page.win.logged.filter(entry => entry.text.includes('nope.mjs'))
+          expect(entries, 'logged').to.have.length(1)
+          expect(entries[0].channel).to.equal('error')
+        })
+        it('warns about a name that is not a valid identifier and skips it', async () => {
+          const page = await loadFixture('import-bad-name.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.doc.getElementById('out')).to.have.text('0')
+          const entries = page.win.logged.filter(entry => entry.text.includes('1bad'))
+          expect(entries, 'logged').to.have.length(1)
+          expect(entries[0].channel).to.equal('warn')
+        })
+        it('warns about a name that already exists and keeps the existing value', async () => {
+          const page = await loadFixture('import-clash.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.win.existing).to.equal('keep')
+          expect(page.doc.getElementById('out')).to.have.text('keep')
+          const entries = page.win.logged.filter(entry => entry.text.includes('existing'))
+          expect(entries, 'logged').to.have.length(1)
+          expect(entries[0].channel).to.equal('warn')
+        })
+      })
     })
 
     // Run the mocha tests
