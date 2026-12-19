@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Error that is not a ReferenceError</title>
+  <script>
+    // Record what the page logs, and when, so the tests can check the order
+    window.logged = []
+    window.domReadyAt = null
+    for (const channel of ["log", "error", "warn"]) {
+      const original = console[channel]
+      console[channel] = (...args) => {
+        window.logged.push({channel, text: args.map(String).join(" "), at: performance.now()})
+        original.apply(console, args)
+      }
+    }
+    document.addEventListener("DOMContentLoaded", () => { window.domReadyAt = performance.now() })
+  </script>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <span id="bad" data-text="${null.value}"></span>
+  <script src="../../src/reken.js"></script>
+</body>
+</html>

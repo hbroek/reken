@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Reken added after the page has loaded</title>
+  <script>
+    // Record what the page logs, and when, so the tests can check the order
+    window.logged = []
+    window.domReadyAt = null
+    for (const channel of ["log", "error", "warn"]) {
+      const original = console[channel]
+      console[channel] = (...args) => {
+        window.logged.push({channel, text: args.map(String).join(" "), at: performance.now()})
+        original.apply(console, args)
+      }
+    }
+    document.addEventListener("DOMContentLoaded", () => { window.domReadyAt = performance.now() })
+  </script>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <span id="missing" data-text="${neverDefined}"></span>
+  <script>
+    window.addEventListener('load', () => {
+      window.loadedAt = performance.now()
+      const script = document.createElement('script')
+      script.src = '../../src/reken.js'
+      document.body.appendChild(script)
+    })
+  </script>
+</body>
+</html>

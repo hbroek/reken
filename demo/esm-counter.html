@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Reken with an ES module</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 30rem; margin: 2rem auto; }
+    .count { font-size: 3rem; }
+    button { font-size: 1.2rem; margin-right: .3rem; }
+  </style>
+</head>
+<body>
+  <!-- A module's own variables are not visible to Reken, so the page publishes the module's
+       namespace object as `counter`. A namespace object is live: counter.count always reads the
+       module's current count. It is read-only, so the page changes state by calling its functions. -->
+  <h1>Counter from <code>esm-counter.mjs</code></h1>
+  <div class="count" data-text="${counter.count}"></div>
+  <p data-text="${counter.isEven() ? 'even' : 'odd'} - step ${counter.step}"></p>
+  <button data-action="counter.decrement()">-</button>
+  <button data-action="counter.increment()">+</button>
+  <button data-action="counter.reset()">Reset</button>
+  <p>
+    <button data-action="counter.setStep(1)">Step 1</button>
+    <button data-action="counter.setStep(5)">Step 5</button>
+  </p>
+
+  <script type="module">
+    // Starts Reken. The import runs reken.js, which waits a moment before it first reads the page.
+    import reken from '../src/reken.mjs'
+    import * as counter from './esm-counter.mjs'
+
+    globalThis.counter = counter
+  </script>
+</body>
+</html>

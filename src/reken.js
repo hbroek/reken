@@ -50,6 +50,33 @@ class $RekenBase {
         }
     }
 
+    // Run the controller for the first time and dispatch rekenready.
+    // A ReferenceError while the page is still loading is most likely a global that a deferred or module
+    // script has not defined yet; those run just before DOMContentLoaded, so try once more then.
+    static firstControllerRun(instance) {
+        const run = () => {
+            instance.controller({})
+            document.body.dispatchEvent(new CustomEvent('rekenready', {}))
+        }
+        try {
+            run()
+        } catch (error) {
+            if (!(error instanceof ReferenceError))
+                throw error
+            if (document.readyState !== 'loading') {
+                console.error('error', error)
+                return
+            }
+            document.addEventListener('DOMContentLoaded', () => {
+                try {
+                    run()
+                } catch (retryError) {
+                    console.error('error', retryError)
+                }
+            }, {once: true})
+        }
+    }
+
     static processRestCall(elem, _url, _options, modelUpdate) {
         //  Check if there is a fetch on the _options if true than initiate the rest call other return without action
         if (_options && typeof _options.fetch !== 'undefined') {
@@ -1382,6 +1409,9 @@ class $RekenBase {
     }
     
     // Load first template script and isolate the state variables.
+    // A line that starts a component method: 'function name(' or 'async function name('
+    const isFunctionLine = (line) => /^(async\s+)?function\b/.test(line)
+
     const getStateVars = (templateElement, varArray) => {
         let stateVars = []
         let initCode = []
@@ -1391,7 +1421,7 @@ class $RekenBase {
                 let _code =  scriptElement.textContent.split(/\r?\n/); // Create array of state init code.
                 for (let line of _code) {
                     line = line.trim()
-                    if (line.startsWith('function'))
+                    if (isFunctionLine(line))
                         break;
                     if (line == '' || !(line.startsWith('let') || line.startsWith('const')))
                         continue;
@@ -1422,13 +1452,14 @@ class $RekenBase {
                 let _code =  scriptElement.textContent.split(/\r?\n/); // Create array of state init code.
                 for (let line of _code) {
                     line = line.trim()
-                    if (line.startsWith('function')) {
+                    if (isFunctionLine(line)) {
                         beforeFunctions = false
-                        line = line.substring(8)
+                        const asyncPrefix = /^async\s/.test(line) ? 'async ' : ''
+                        line = line.replace(/^(async\s+)?function/, '')
                         let _funcName = line.substring(0,line.indexOf('(')).trim()
                         let _params = line.substring(_funcName.length+1, line.indexOf(')')+1).trim()
 
-                        initCode.push('  '+line.trim()); // Add state init code to class constructor
+                        initCode.push('  '+asyncPrefix+line.trim()); // Add method declaration to the class
                         for (let _var of stateVars)
                             initCode.push(`    let ${_var} = this.${_var}`)
 
@@ -1858,8 +1889,7 @@ class $RekenBase {
             definition.push("let $mainInstance = $main.createInstance(document.body.parentElement)")
             definition.push("document.body.parentElement.$class = $mainInstance");
             definition.push("document.body.dispatchEvent(new CustomEvent('rekeninitialized', {}))")
-            definition.push("$mainInstance.controller({})")
-            definition.push("document.body.dispatchEvent(new CustomEvent('rekenready', {}))")
+            definition.push("$RekenBase.firstControllerRun($mainInstance)")
 
             let definitionString = definition.join('\n')
             // console.log(definitionString)
@@ -1910,6 +1940,9 @@ class $RekenBase {
     }
     // Export the reken global object
     globalThis.reken = reken;
+    // The generated code refers to $RekenBase as a global; a class declaration is not a property of globalThis
+    // (and is not global at all when this file is loaded as a module), so publish it explicitly.
+    globalThis.$RekenBase = $RekenBase;
 
     if (!isServerGenerated()) {
         processIncludes(document.body.parentElement)

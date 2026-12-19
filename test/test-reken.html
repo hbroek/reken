@@ -4423,6 +4423,127 @@
       })
     })
 
+    // Async and module support. Each page under test/async is loaded in its own iframe so a page
+    // that fails to start cannot take the rest of the suite down with it.
+    describe('async and module support', function () {
+      this.timeout(5000)
+      const frames = []
+      // Resolves when the page posts 'rekenready', or after waitMs when it never does
+      const loadFixture = (name, waitMs = 1500) => new Promise(resolve => {
+        const frame = document.createElement('iframe')
+        frame.style.cssText = 'position:fixed;left:-2000px;top:0;width:400px;height:200px'
+        let ready = false
+        const finish = () => {
+          window.removeEventListener('message', onMessage)
+          clearTimeout(timer)
+          resolve({win: frame.contentWindow, doc: frame.contentDocument, ready})
+        }
+        const onMessage = (e) => {
+          if (e.source === frame.contentWindow && e.data === 'rekenready') {
+            ready = true
+            finish()
+          }
+        }
+        const timer = setTimeout(finish, waitMs)
+        window.addEventListener('message', onMessage)
+        frame.src = 'async/' + name
+        document.body.appendChild(frame)
+        frames.push(frame)
+      })
+      const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+      afterEach(() => {
+        while (frames.length) frames.pop().remove()
+      })
+
+      describe('$RekenBase on globalThis', () => {
+        it('is available as a property of globalThis', () => {
+          expect(globalThis.$RekenBase).to.be.a('function')
+          expect(globalThis.$RekenBase).to.equal($RekenBase)
+        })
+        it('shares the class registry with the bare global', () => {
+          expect(globalThis.$RekenBase.classRegistry).to.equal($RekenBase.classRegistry)
+        })
+      })
+
+      describe('ES module build (src/reken.mjs)', () => {
+        it('starts Reken when imported from a module script', async () => {
+          const page = await loadFixture('esm-module.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.doc.getElementById('out')).to.have.text('3')
+        })
+        it('exports the reken object as default and as a named export', async () => {
+          const page = await loadFixture('esm-module.html')
+          expect(page.win.esmDefault).to.equal(page.win.reken)
+          expect(page.win.esmNamed).to.equal(page.win.reken)
+          expect(page.win.reken.version).to.be.a('string')
+        })
+        it('keeps $RekenBase available to the generated code', async () => {
+          const page = await loadFixture('esm-module.html')
+          expect(page.win.$RekenBase).to.be.a('function')
+          expect(page.win.$RekenBase.classRegistry).to.have.property('$main')
+        })
+      })
+
+      describe('async function in a component script', () => {
+        it('starts a page whose component has an async function', async () => {
+          const page = await loadFixture('async-component.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+        })
+        it('keeps a plain function working next to the async one', async () => {
+          const page = await loadFixture('async-component.html')
+          expect(page.doc.querySelector('#comp .label')).to.have.text('n=1')
+        })
+        it('makes the async function available as an async method', async () => {
+          const page = await loadFixture('async-component.html')
+          expect(page.doc.querySelector('#comp .is-promise')).to.have.text('true')
+          expect(await page.doc.getElementById('comp').$class.double(21)).to.equal(42)
+        })
+        it('does not turn the lines inside an async function into state', async () => {
+          const page = await loadFixture('async-component.html')
+          const instance = page.doc.getElementById('comp').$class
+          expect(instance.status).to.equal('idle')
+          expect(instance).to.not.have.property('result')
+        })
+      })
+
+      describe('first controller run', () => {
+        it('retries a ReferenceError after a module script has defined the global', async () => {
+          const page = await loadFixture('late-global.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.doc.getElementById('late')).to.have.text('from module')
+        })
+        it('fires rekenready once and logs nothing for a retry that worked', async () => {
+          const page = await loadFixture('late-global.html')
+          await wait(100)
+          expect(page.win.readyCount).to.equal(1)
+          expect(page.win.logged).to.have.length(0)
+        })
+        it('logs a ReferenceError that is still there after DOMContentLoaded', async () => {
+          const page = await loadFixture('missing-global.html', 800)
+          expect(page.ready, 'rekenready fired').to.be.false
+          const entries = page.win.logged.filter(entry => entry.text.includes('neverDefined'))
+          expect(entries, 'logged').to.have.length(1)
+          expect(entries[0].channel).to.equal('error')
+          expect(page.win.domReadyAt, 'DOMContentLoaded fired').to.be.a('number')
+          expect(entries[0].at, 'logged after DOMContentLoaded').to.be.at.least(page.win.domReadyAt)
+        })
+        it('does not retry an error that is not a ReferenceError', async () => {
+          const page = await loadFixture('type-error.html', 800)
+          expect(page.ready, 'rekenready fired').to.be.false
+          const entries = page.win.logged.filter(entry => entry.text.includes('TypeError'))
+          expect(entries, 'logged').to.have.length(1)
+          expect(entries[0].at, 'logged before DOMContentLoaded').to.be.below(page.win.domReadyAt)
+        })
+        it('logs at once when the page has already loaded and there is nothing to wait for', async () => {
+          const page = await loadFixture('late-load.html', 800)
+          expect(page.ready, 'rekenready fired').to.be.false
+          const entries = page.win.logged.filter(entry => entry.text.includes('neverDefined'))
+          expect(entries, 'logged').to.have.length(1)
+          expect(entries[0].at - page.win.loadedAt, 'ms between load and log').to.be.below(500)
+        })
+      })
+    })
+
     // Run the mocha tests
     mocha.run();
   }

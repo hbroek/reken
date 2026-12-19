@@ -29,6 +29,10 @@ jobs:
           directory: 'src'
           output: 'dist'
 
+      # ES module entry: the same wrapper as src/reken.mjs, pointing at the minified classic script
+      - name: Create ES module entry
+        run: sed "s#'./reken.js'#'./reken.min.js'#" src/reken.mjs > dist/reken.mjs
+
       # gzips files in the dist directory
       - name: CompressFiles
         uses: ThiagoJaweb/ghaction-CompressFiles@v1.0.3
