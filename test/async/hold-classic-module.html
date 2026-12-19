@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Hold from a module script in the head, with the classic reken.js at the end</title>
+  <script>
+    // Record what the page logs, and when, so the tests can check the order
+    window.logged = []
+    window.domReadyAt = null
+    for (const channel of ["log", "error", "warn"]) {
+      const original = console[channel]
+      console[channel] = (...args) => {
+        window.logged.push({channel, text: args.map(String).join(" "), at: performance.now()})
+        original.apply(console, args)
+      }
+    }
+    document.addEventListener("DOMContentLoaded", () => { window.domReadyAt = performance.now() })
+  </script>
+  <script type="module">
+    reken.hold(load())
+
+    async function load() {
+      await new Promise(resolve => setTimeout(resolve, 300))
+      globalThis.gateValue = "loaded"
+      window.settledAt = performance.now()
+    }
+  </script>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <script>
+    window.readyCount = 0
+    window.readyAt = null
+    document.body.addEventListener("rekenready", () => { window.readyCount++; window.readyAt = performance.now() })
+  </script>
+  <span id="out" data-text="${gateValue}"></span>
+  <script src="../../src/reken.js"></script>
+</body>
+</html>

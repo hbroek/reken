@@ -57,6 +57,7 @@ class $RekenBase {
         const run = () => {
             instance.controller({})
             document.body.dispatchEvent(new CustomEvent('rekenready', {}))
+            $RekenBase.resolveReady?.()
         }
         try {
             run()
@@ -1938,6 +1939,52 @@ class $RekenBase {
         console.warn('reken.forceCalculate is deprecated; please use reken.force_calculate. [as of 0.9.2]')
         reken.force_calculate();
     }
+    // Readiness gate: let the page hold back the first run of the controller until its own async work is done.
+    //   reken.hold(promise)  wait for the promise (a rejection is logged, Reken then starts anyway)
+    //   reken.hold()         wait until reken.start() is called
+    //   reken.ready          promise that resolves once rekenready has been dispatched
+    // Call hold before the module's first await, it is too late once Reken has started.
+    const holds = []
+    let releaseManualHold = null
+    let startBegun = false
+    let resolveReady
+    reken.ready = new Promise(resolve => { resolveReady = resolve })
+    $RekenBase.resolveReady = () => resolveReady()
+    reken.hold = (promise) => {
+        if (startBegun) {
+            console.warn('reken.hold: Reken has already started, this hold is ignored');
+        } else if (promise === undefined) {
+            if (releaseManualHold === null) {
+                holds.push(new Promise(resolve => { releaseManualHold = resolve }))
+            }
+        } else {
+            holds.push(Promise.resolve(promise).catch(error => { console.error('error', error) }))
+        }
+        return reken
+    }
+    reken.start = () => {
+        if (releaseManualHold !== null) {
+            releaseManualHold()
+            releaseManualHold = null
+        }
+    }
+    const waitForHolds = async () => {
+        // Module scripts run after the page has been parsed, so give them the chance to call reken.hold first.
+        // A module script that comes after this script in the page cannot be seen yet: mark the page with
+        // <html data-reken-hold> in that case.
+        if (document.readyState === 'loading' &&
+            (document.querySelector('script[type="module"]') || document.documentElement.hasAttribute('data-reken-hold'))) {
+            await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once: true}))
+        }
+        let seen = 0
+        while (seen < holds.length) {
+            const batch = holds.slice(seen)
+            seen = holds.length
+            await Promise.all(batch)
+        }
+        startBegun = true
+    }
+
     // Export the reken global object
     globalThis.reken = reken;
     // The generated code refers to $RekenBase as a global; a class declaration is not a property of globalThis
@@ -1946,6 +1993,7 @@ class $RekenBase {
 
     if (!isServerGenerated()) {
         processIncludes(document.body.parentElement)
+        .then(waitForHolds)
         .then((result) => {
             if (!isServerGenerated()) {
                 processShortHandComponentNames();

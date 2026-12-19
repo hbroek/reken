@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Hold without a promise and start by hand</title>
+  <script>
+    // Record what the page logs, and when, so the tests can check the order
+    window.logged = []
+    window.domReadyAt = null
+    for (const channel of ["log", "error", "warn"]) {
+      const original = console[channel]
+      console[channel] = (...args) => {
+        window.logged.push({channel, text: args.map(String).join(" "), at: performance.now()})
+        original.apply(console, args)
+      }
+    }
+    document.addEventListener("DOMContentLoaded", () => { window.domReadyAt = performance.now() })
+  </script>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <script>
+    window.readyCount = 0
+    window.readyAt = null
+    document.body.addEventListener("rekenready", () => { window.readyCount++; window.readyAt = performance.now() })
+  </script>
+  <span id="out" data-text="${manualValue}"></span>
+  <script type="module">
+    import reken from "../../src/reken.mjs"
+
+    reken.hold()
+    window.beforeStart = null
+    setTimeout(() => {
+      window.beforeStart = document.getElementById("out").textContent
+      globalThis.manualValue = "started by hand"
+      window.startedAt = performance.now()
+      reken.start()
+    }, 300)
+  </script>
+</body>
+</html>

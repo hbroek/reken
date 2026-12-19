@@ -4542,6 +4542,76 @@
           expect(entries[0].at - page.win.loadedAt, 'ms between load and log').to.be.below(500)
         })
       })
+
+      describe('readiness gate', () => {
+        it('waits for a promise held through reken.mjs', async () => {
+          const page = await loadFixture('hold-module.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.doc.getElementById('out')).to.have.text('loaded')
+        })
+        it('does not fire rekenready before the held promise has settled', async () => {
+          const page = await loadFixture('hold-module.html')
+          expect(page.win.settledAt, 'promise settled').to.be.a('number')
+          expect(page.win.readyAt, 'rekenready').to.be.at.least(page.win.settledAt)
+          expect(page.win.readyCount).to.equal(1)
+        })
+        it('waits past DOMContentLoaded for a module that is still busy', async () => {
+          const page = await loadFixture('hold-module.html')
+          expect(page.win.readyAt, 'rekenready').to.be.above(page.win.domReadyAt)
+          expect(page.win.logged, 'logged').to.have.length(0)
+        })
+        it('waits for a hold made by a module script in the head, with the classic reken.js at the end', async () => {
+          const page = await loadFixture('hold-classic-module.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.doc.getElementById('out')).to.have.text('loaded')
+          expect(page.win.readyAt, 'rekenready').to.be.at.least(page.win.settledAt)
+          expect(page.win.readyCount).to.equal(1)
+          expect(page.win.logged, 'logged').to.have.length(0)
+        })
+        it('waits for a hold from a module script that comes after reken.js when the page is marked data-reken-hold', async () => {
+          const page = await loadFixture('hold-classic-marker.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.doc.getElementById('out')).to.have.text('loaded')
+          expect(page.win.readyAt, 'rekenready').to.be.at.least(page.win.settledAt)
+          expect(page.win.logged, 'logged').to.have.length(0)
+        })
+        it('waits for every held promise', async () => {
+          const page = await loadFixture('hold-multiple.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.doc.getElementById('out')).to.have.text('one two')
+          expect(page.win.readyAt, 'rekenready').to.be.at.least(Math.max(page.win.firstAt, page.win.secondAt))
+        })
+        it('starts anyway and logs the error when a held promise rejects', async () => {
+          const page = await loadFixture('hold-rejected.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.doc.getElementById('out')).to.have.text('page still starts')
+          const entries = page.win.logged.filter(entry => entry.text.includes('boom from hold'))
+          expect(entries, 'logged').to.have.length(1)
+          expect(entries[0].channel).to.equal('error')
+        })
+        it('does not touch the page until reken.start() is called', async () => {
+          const page = await loadFixture('start-manual.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.win.beforeStart, 'text before start').to.equal('')
+          expect(page.doc.getElementById('out')).to.have.text('started by hand')
+          expect(page.win.readyAt, 'rekenready').to.be.at.least(page.win.startedAt)
+        })
+        it('offers reken.ready as a promise that resolves after rekenready', async () => {
+          const page = await loadFixture('ready-promise.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.win.readyPromiseIsPromise, 'reken.ready is a promise').to.be.true
+          await wait(100)
+          expect(page.win.readyResolvedAt, 'reken.ready resolved').to.be.a('number')
+          expect(page.win.readyResolvedAt).to.be.at.least(page.win.readyAt)
+        })
+        it('still starts before DOMContentLoaded when nothing is held and there is no module script', async () => {
+          const page = await loadFixture('no-hold.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          await wait(100) // the page posts rekenready before DOMContentLoaded has fired
+          expect(page.doc.getElementById('out')).to.have.text('plain')
+          expect(page.win.readyAt, 'rekenready').to.be.at.most(page.win.domReadyAt)
+        })
+      })
     })
 
     // Run the mocha tests
