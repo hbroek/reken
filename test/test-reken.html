@@ -4647,6 +4647,14 @@
           await wait(300)
           expect(page.doc.getElementById('count')).to.have.text('1')
         })
+        it('keeps an exported class usable with new, a static method and instanceof', async () => {
+          const page = await loadFixture('import-class.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.doc.getElementById('sum')).to.have.text('5')
+          expect(page.doc.getElementById('origin')).to.have.text('0')
+          expect(page.doc.getElementById('instance')).to.have.text('true')
+          expect(page.win.logged, 'logged').to.have.length(0)
+        })
         it('keeps modules with the same export name apart', async () => {
           const page = await loadFixture('import-two-modules.html')
           expect(page.ready, 'rekenready fired').to.be.true

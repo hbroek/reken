@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html data-import="shapes:./modules/shapes.mjs">
+<head>
+  <meta charset="utf-8">
+  <title>data-import with an exported class</title>
+  <script>
+    // Record what the page logs, and when, so the tests can check the order
+    window.logged = []
+    window.domReadyAt = null
+    for (const channel of ["log", "error", "warn"]) {
+      const original = console[channel]
+      console[channel] = (...args) => {
+        window.logged.push({channel, text: args.map(String).join(" "), at: performance.now()})
+        original.apply(console, args)
+      }
+    }
+    document.addEventListener("DOMContentLoaded", () => { window.domReadyAt = performance.now() })
+  </script>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <script>
+    window.readyCount = 0
+    window.readyAt = null
+    document.body.addEventListener("rekenready", () => { window.readyCount++; window.readyAt = performance.now() })
+  </script>
+  <span id="sum" data-text="${new shapes.Point(2, 3).sum()}"></span>
+  <span id="origin" data-text="${shapes.Point.origin().sum()}"></span>
+  <span id="instance" data-text="${new shapes.Point(1, 2) instanceof shapes.Point}"></span>
+  <script src="../../src/reken.js"></script>
+</body>
+</html>

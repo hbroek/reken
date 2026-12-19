@@ -1998,16 +1998,19 @@ class $RekenBase {
                 if (typeof value !== 'function')
                     return value
                 if (!wrappers.has(value)) {
-                    wrappers.set(value, function (...args) {
-                        const result = value.apply(target, args)
-                        // A binding that calls a function runs inside a recalculation, do not start another one
-                        if (!$RekenBase.calculating) {
-                            if (result && typeof result.then === 'function')
-                                result.then(scheduleRecalculation, scheduleRecalculation)
-                            scheduleRecalculation()
+                    // A Proxy and not a wrapper function, so a class keeps working with new, static members and instanceof
+                    wrappers.set(value, new Proxy(value, {
+                        apply(fn, thisArgument, args) {
+                            const result = Reflect.apply(fn, target, args)
+                            // A binding that calls a function runs inside a recalculation, do not start another one
+                            if (!$RekenBase.calculating) {
+                                if (result && typeof result.then === 'function')
+                                    result.then(scheduleRecalculation, scheduleRecalculation)
+                                scheduleRecalculation()
+                            }
+                            return result
                         }
-                        return result
-                    })
+                    }))
                 }
                 return wrappers.get(value)
             }
