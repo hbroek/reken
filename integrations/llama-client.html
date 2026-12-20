@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html style="font-size: calc(1rem + 0.25vw)" data-import="snarkdown:https://unpkg.com/snarkdown@2.0.0/dist/snarkdown.modern.js">
+<html style="font-size: calc(1rem + 0.25vw)" data-import="snarkdown:https://cdn.jsdelivr.net/npm/snarkdown@2.0.0/dist/snarkdown.modern.js purify:https://cdn.jsdelivr.net/npm/dompurify@3.5.2/+esm">
 
 <head>
   <style>
@@ -113,7 +113,8 @@
   <header class="container">
     <h1>Reken Llama prompter</h1>
   </header>
-  <main class="container" style="display:flex;flex-direction: column;gap:1rem;">
+  <main class="container" style="display:flex;flex-direction: column;gap:1rem;"
+    data-var="let safeMarkdown = (text) => purify.default.sanitize(snarkdown.default(text))">
     <details>
       <summary>
         Llama Instance: <span data-text="${SERVER_URL} / ${MODEL}"></span>
@@ -137,7 +138,7 @@
     </nav>
     <div data-rest="answer:response:http://${SERVER_URL}/api/generate" data-rest-options="fetchOptions">
       <div data-class="busy">
-        <mark-down converter="snarkdown.default" text="${answer}"></mark-down>
+        <mark-down converter="safeMarkdown" text="${answer}"></mark-down>
         <span data-if="busy" class="infinite">↺</span>
       </div>
       <sup data-text="${Date.now()-timer}ms"></sup>
