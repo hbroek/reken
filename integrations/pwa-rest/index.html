@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <title>PWA Rest</title>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <link rel="apple-touch-icon" href="img/wordrow150.png">
+    <!-- <link rel="manifest" href="wordrow-manifest.json"> -->
+</head>
+
+<body data-rest="rows:/api/employees" data-rest-options="getOptions" data-timer="1000:checkCache:checkCache=false;console.log('Check cache!');if (getOptions.reken_rest_status=='reken-rest-error') window.location.reload()">
+    <header>
+        <h1>PWA Rest</h1>
+    </header>
+    <main>
+        <table>
+            <thead data-rest="deleteOptions.result:/api/employees/${deleteOptions.id}" data-rest-options="deleteOptions">
+                <tr><th>ID</th><th>name</th><th><button type="button" data-action="getOptions.fetch=true">Get</button></th></tr>
+            </thead>
+            <tbody data-for="r:rows" data-rest="putOptions.result:/api/employees" data-rest-options="putOptions">
+                <tr>
+                    <td data-text="${r.item.id}"></td>
+                    <td>
+                        <input data-value="r.item.name"/>
+                    </td>
+                    <td>
+                        <button type="button" data-action="putOptions.body=JSON.stringify(r.item);putOptions.fetch=true;">Put</button>
+                        <button type="button" data-action="deleteOptions.id = r.item.id;deleteOptions.fetch=true;">Del</button>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+        <form data-rest="result:/api/employees" data-rest-options="postOptions">
+            <label>Name:<input data-value="postObject.name"/></label>
+            <button type="button" data-action="postOptions.body=JSON.stringify(postObject);postOptions.fetch=true;">Post</button>
+        </form>
+        <label>Message: <output data-text="${message}"></output>
+        <label>GET Options: <output data-text="${getOptions.reken_rest_status}"></output>
+        <button data-if="getOptions.reken_rest_status=='reken-rest-error'" data-action="window.location.reload()">Activate REST API</button>
+    </main>
+</body>
+<script>
+    let rows = []
+    let message = ''
+    let checkCache = true;
+
+    let getOptions = {fetch:true}
+    let postOptions = {fetch:false,method:'POST', callback:()=>{getOptions.fetch=true},headers:{'content-type':'application/json'}}
+    let putOptions = {fetch:false,method:'PUT',headers:{'content-type':'application/json'}}
+    let deleteOptions = {fetch:false,method:'DELETE', callback:()=>{getOptions.fetch=true}}
+    let postObject = {name:''}
+    if('serviceWorker' in navigator) {
+      console.log("Registration result:",navigator.serviceWorker.register('pwa-rest-sw.js'));
+      navigator.serviceWorker.addEventListener("message", (event) => {
+        // event is a MessageEvent object
+        console.log(`The service worker sent me a message: ${event.data}`);
+        message = event.data
+      });
+      navigator.serviceWorker.ready.then((registration) => {
+        registration.active.postMessage("Hi service worker");
+        console.log('Notified service worker')
+        console.log('State',registration.active.state);
+      });
+    };
+</script>
+<script src="../../src/reken.js"></script>
+</html>

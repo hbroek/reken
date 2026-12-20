@@ -1,0 +1,44 @@
+<html data-import="d3:https://cdn.jsdelivr.net/npm/d3@7/+esm">
+<body data-on-rekenready="console.log('rekenready')">
+    <!-- data-var declares data once Reken has started, after d3 has been loaded by data-import.
+         A plain script would run while the page is parsed, before d3 exists. -->
+    <div data-var="let data = d3.ticks(-2, 2, 200).map(Math.sin)" data-on-mousemove="const [x, y] = d3.pointer(event);data = data.slice(-200).concat(Math.atan2(x, y));">
+        <line-plot dataset="data"></line-plot>
+    </div>
+</body>
+
+<template data-component="line-plot"
+    data-arg-dataset
+    data-arg-width="640"
+    data-arg-height="480"
+    data-arg-margin_top="20"
+    data-arg-margin_right="20"
+    data-arg-margin_bottom="30"
+    data-arg-margin_left="40"
+>
+    <script>
+        let gx
+        let gy
+    </script>
+    <script data-calc>
+        let x = d3.scaleLinear([0, dataset.length - 1], [margin_left, width - margin_right]);
+        let y = d3.scaleLinear(d3.extent(dataset), [height - margin_bottom, margin_top]);
+        let line = d3.line((d, i) => x(i), y);
+        d3.select(gy).call(d3.axisLeft(y));
+        d3.select(gx).call(d3.axisBottom(x));
+    </script>
+
+    <svg data-attr-width="${width}" data-attr-height="${height}">
+        <g data-ref="gx" data-attr-transform="translate(0,${height - margin_bottom})" />
+        <g data-ref="gy" data-attr-transform="translate(${margin_left},0)" />
+
+        <path fill="none" stroke="currentColor" stroke-width="1.5" data-attr-d="${line(dataset)}" />
+        <g fill="white" stroke="currentColor" stroke-width="1.5" data-for="d:dataset">
+            <circle data-attr-key="${d.index}"
+                data-attr-cx="${x(d.index)}" data-attr-cy="${y(d.item)}" r="2.5"
+            />
+        </g>
+    </svg>
+</template>
+<script src="../src/reken.js" defer></script>
+</html>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html style="font-size: calc(1rem + 0.25vw)">
+<html style="font-size: calc(1rem + 0.25vw)" data-import="snarkdown:https://unpkg.com/snarkdown@2.0.0/dist/snarkdown.modern.js">
 
 <head>
   <style>
@@ -137,7 +137,7 @@
     </nav>
     <div data-rest="answer:response:http://${SERVER_URL}/api/generate" data-rest-options="fetchOptions">
       <div data-class="busy">
-        <mark-down converter="snarkdown" text="${answer}"></mark-down>
+        <mark-down converter="snarkdown.default" text="${answer}"></mark-down>
         <span data-if="busy" class="infinite">↺</span>
       </div>
       <sup data-text="${Date.now()-timer}ms"></sup>
@@ -147,16 +147,12 @@
   </main>
 </body>
 
-<script type="module">
-  import snarkdown from 'https://unpkg.com/snarkdown@2.0.0/dist/snarkdown.modern.js';
-  window.snarkdown = snarkdown;
-</script>
 <template data-component="mark-down" data-arg-converter data-arg-text>
   <script>
     let mdElem
   </script>
   
-  <div data-timer="100:typeof converter!='function':">
+  <div>
   <div data-if="typeof converter!='function'" data-ref="mdElem"><slot></slot></div>
   <div data-html="${typeof converter=='function'?converter(text?text:mdElem.textContent.split('\n').map((e)=>e.trim()).join('\n')):''}"></div>
   </div>
@@ -180,7 +176,8 @@
   }
   let body = {
     "model": MODEL,
-    "stream": false
+    "stream": false,
+    "think": false
   }
   let answer = '';
   let busy = false;
@@ -207,6 +204,7 @@
         "prompt": prompt,
         "stream": true,
         "model": MODEL,
+        "think": false,
       }),
       headers: {
         "Content-Type": "application/json",
