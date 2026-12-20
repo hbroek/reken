@@ -47,6 +47,10 @@ jobs:
           mkdir -p dist/documentation/developer-guide/code-samples
           cp -r documentation/developer-guide/code-samples/* dist/documentation/developer-guide/code-samples
 
+      # One-file handbook, next to the img folder it links to
+      - name: Build developer handbook
+        run: bash documentation/developer-guide/build-handbook.sh "$GITHUB_WORKSPACE/dist/documentation/developer-guide/reken-developer-handbook.md"
+
       # Create a zip for the examples
       - name: Create Zip File
         run: |
