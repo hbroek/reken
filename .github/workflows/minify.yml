@@ -29,14 +29,6 @@ jobs:
           directory: 'src'
           output: 'dist'
 
-      # gzips files in the dist directory
-      - name: CompressFiles
-        uses: ThiagoJaweb/ghaction-CompressFiles@v1.0.3
-        with:
-          path: 'dist'
-          extensions: '.js,.css,.html'
-          tools: 'brotli,gzip'
-          
       # Generate readme.html from readme.md
       - name: Convert Markdown to HTML
         uses: natescherer/markdown-to-html-with-github-style-action@v1.1.0
@@ -61,6 +53,14 @@ jobs:
           cd documentation/developer-guide/code-samples
           zip -r ../../../dist/documentation/developer-guide/reken-developer-handbook-code-samples.zip .
 
+      # Compress files in the dist directory, after everything has been written to it
+      - name: CompressFiles
+        uses: ThiagoJaweb/ghaction-CompressFiles@v1.0.3
+        with:
+          path: 'dist'
+          extensions: '.js,.css,.html'
+          tools: 'brotli,gzip'
+          
       # Auto commits minified files to the repository
       # Ignore it if you don't want to commit the files to the repository 
       - name: Auto committing minified files

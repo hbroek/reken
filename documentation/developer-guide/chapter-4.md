@@ -760,7 +760,7 @@ To convert the `created` values in the JSON file, a reviver property is set with
 
 **`data-calc`**
 
-The `data-calc` attribute is used to mark a script to have its contents executed everytime there is a model update. It helps recalculate formulas or transform data loaded by a REST service.
+The `data-calc` attribute is used to mark a script to have its contents executed every time there is a model update. It helps recalculate formulas or transform data loaded by a REST service.
 
 **Example:**
 
