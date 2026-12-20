@@ -1,0 +1,7 @@
+[
+    {"name": "block-party.html", "description": "A-Frame: a Roblox style block builder with a heads-up display", "tags":["data-for","data-attr-","data-style","data-class","data-if","data-interval","data-timer","data-action","data-on-","data-text"]},
+    {"name": "d3.html", "description": "D3: a line plot that follows the mouse, d3 is loaded with data-import", "tags":["data-import","data-component","data-arg-","data-for","data-attr-","data-on-","data-var","data-calc","data-ref"]},
+    {"name": "hackernews.html", "description": "Hacker News reader with routing", "tags":["data-rest","data-route","data-component","data-for","data-html","data-text","data-attr-"]},
+    {"name": "llama-client.html", "description": "Chat with a local Llama server, the answer is rendered by Snarkdown loaded with data-import", "tags":["data-import","data-rest","data-rest-options","data-component","data-action","data-class","data-html","data-if","data-on-","data-ref","data-text","data-value"]},
+    {"name": "pwa-rest/employees.html", "description": "Employee table with create, update and delete through data-rest, served by a mock REST API in a service worker", "tags":["data-rest","data-rest-options","data-for","data-if","data-text","data-timer","data-value","data-attr-","data-action"]}
+]

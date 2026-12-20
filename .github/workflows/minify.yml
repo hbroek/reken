@@ -29,6 +29,10 @@ jobs:
           directory: 'src'
           output: 'dist'
 
+      # ES module entry: the same wrapper as src/reken.mjs, pointing at the minified classic script
+      - name: Create ES module entry
+        run: sed "s#'./reken.js'#'./reken.min.js'#" src/reken.mjs > dist/reken.mjs
+
       # Generate readme.html from readme.md
       - name: Convert Markdown to HTML
         uses: natescherer/markdown-to-html-with-github-style-action@v1.1.0

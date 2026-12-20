@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html style="font-size: calc(1rem + 0.25vw)">
+<html style="font-size: calc(1rem + 0.25vw)" data-import="snarkdown:https://cdn.jsdelivr.net/npm/snarkdown@2.0.0/dist/snarkdown.modern.js purify:https://cdn.jsdelivr.net/npm/dompurify@3.5.2/+esm">
 
 <head>
   <style>
@@ -113,7 +113,8 @@
   <header class="container">
     <h1>Reken Llama prompter</h1>
   </header>
-  <main class="container" style="display:flex;flex-direction: column;gap:1rem;">
+  <main class="container" style="display:flex;flex-direction: column;gap:1rem;"
+    data-var="let safeMarkdown = (text) => purify.default.sanitize(snarkdown.default(text))">
     <details>
       <summary>
         Llama Instance: <span data-text="${SERVER_URL} / ${MODEL}"></span>
@@ -131,13 +132,13 @@
         data-action="answer='';busy=true;fetchOptions.fetch=true;body.prompt=promptString;fetchOptions.body=JSON.stringify(body);">OK</button>
       <button type="button" data-if="busy" class="button-primary"
         data-action="abortController.abort();busy=false;">Cancel</button>
-      <button type="button" class="button-primary" data-action="answer='';tokenCount=0;getAsyncPrompt(promptString)">Async
+      <button type="button" class="button-primary" data-action="answer='';tokenCount=0;await getAsyncPrompt(promptString)">Async
         fetch</button>
       <button type="button" class="button-secondary" data-action="copyAnswer()">Copy</button>
     </nav>
     <div data-rest="answer:response:http://${SERVER_URL}/api/generate" data-rest-options="fetchOptions">
       <div data-class="busy">
-        <mark-down converter="snarkdown" text="${answer}"></mark-down>
+        <mark-down converter="safeMarkdown" text="${answer}"></mark-down>
         <span data-if="busy" class="infinite">↺</span>
       </div>
       <sup data-text="${Date.now()-timer}ms"></sup>
@@ -147,16 +148,12 @@
   </main>
 </body>
 
-<script type="module">
-  import snarkdown from 'https://unpkg.com/snarkdown@2.0.0/dist/snarkdown.modern.js';
-  window.snarkdown = snarkdown;
-</script>
 <template data-component="mark-down" data-arg-converter data-arg-text>
   <script>
     let mdElem
   </script>
   
-  <div data-timer="100:typeof converter!='function':">
+  <div>
   <div data-if="typeof converter!='function'" data-ref="mdElem"><slot></slot></div>
   <div data-html="${typeof converter=='function'?converter(text?text:mdElem.textContent.split('\n').map((e)=>e.trim()).join('\n')):''}"></div>
   </div>
@@ -180,7 +177,8 @@
   }
   let body = {
     "model": MODEL,
-    "stream": false
+    "stream": false,
+    "think": false
   }
   let answer = '';
   let busy = false;
@@ -192,12 +190,14 @@
     navigator.clipboard.writeText(answer);
   }
 
-  function getAsyncPrompt(prompt) {
+  async function getAsyncPrompt(prompt) {
     busy = true;
     timer = Date.now();
-    getAsyncStream(prompt).then(
-      console.log('done')
-    )
+    try {
+      await getAsyncStream(prompt)
+    } finally {
+      busy = false;
+    }
   }
 
   async function getAsyncStream(prompt) {
@@ -207,13 +207,19 @@
         "prompt": prompt,
         "stream": true,
         "model": MODEL,
+        "think": false,
       }),
       headers: {
         "Content-Type": "application/json",
         "Accept": "application/json",
       },
     });
-    fetchStream(r.body);
+    const reader = r.body.getReader();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      processChunk(value);
+    }
 
     function processChunk(chunk) {
       let chunkString = new TextDecoder().decode(chunk);
@@ -229,30 +235,6 @@
         tokenCount += 1;
         }
       }
-    }
-
-    function fetchStream(stream) {
-      const reader = stream.getReader();
-      let charsReceived = 0;
-
-      // read() returns a promise that fulfills
-      // when a value has been received
-      reader.read().then(function processText({ done, value }) {
-        // Result objects contain two properties:
-        // done  - true if the stream has already given you all its data.
-        // value - some data. Always undefined when done is true.
-        if (done) {
-          busy = false;
-          reken.force_calculate();
-          return;
-        }
-
-        processChunk(value);
-        reken.force_calculate();
-
-        // Read some more, and call this function again
-        return reader.read().then(processText);
-      });
     }
   }
 </script>

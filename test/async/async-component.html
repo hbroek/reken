@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Component with an async function</title>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <template data-component="async-comp">
+    <script>
+      let status = 'idle'
+
+      async function double(v) {
+        const result = v * 2
+        return result
+      }
+
+      function label(v) {
+        return 'n=' + v
+      }
+    </script>
+    <div>
+      <span class="label" data-text="${label(1)}"></span>
+      <span class="is-promise" data-text="${double(21) instanceof Promise}"></span>
+      <span class="status" data-text="${status}"></span>
+    </div>
+  </template>
+  <div id="comp" data-component="async-comp"></div>
+  <script src="../../src/reken.js"></script>
+</body>
+</html>

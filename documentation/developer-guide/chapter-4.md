@@ -507,6 +507,39 @@ You can access the native event details through the `e` variable in the event ha
 
 After the button is clicked, the native click event is logged on the console. The default click behavior is prevented with the `preventDefault` call.
 
+### Using await in an event handler
+
+When the code contains `await`, Reken runs it as an async handler. The state that was set before the first `await` is shown right away, and the page is updated again when the handler has finished.
+
+**Example:**
+
+```html
+<button data-action="saving=true; status='Saving...'; await save(); status='Saved'; saving=false">Save</button>
+<output data-text="${status}"></output>
+```
+
+```javascript
+<script>
+let status = 'Ready'
+let saving = false
+
+async function save() {
+ await new Promise(resolve => setTimeout(resolve, 1500))
+}
+</script>
+```
+
+The output shows `Saving...` immediately and `Saved` after 1.5 seconds. You do not need `reken.force_calculate()`.
+
+While an async handler is waiting, Reken also redraws the page whenever the browser is about to paint, at most every 50 milliseconds. Variables that an async function changes between its own `await` calls are therefore visible as they change, for example to show the progress of a loop or text that streams in. When the last waiting handler has finished, the redrawing stops. A hidden browser tab does not paint, so it is not redrawn.
+
+A few things to know:
+
+* The same applies to `data-on-*`, `data-timer` and `data-interval`. Code with `await` in a `data-interval` starts a new run on every tick, also when the previous run has not finished.
+* If an awaited promise is rejected, Reken logs the error with `console.error`, keeps the state that was set before the `await`, and the page keeps working. The code after the failed `await` does not run.
+* Only code that contains `await` gets this behavior. An action such as `data-action="load()"` that starts an async function without awaiting it is updated once, when the click is handled. Write `await load()` to follow it until it is done.
+* In a component, an async handler works with its own copy of the component state. It saves that state at the first `await` and when it finishes. If something else changes the same component variable while the handler is waiting, the handler's value replaces it at the end.
+
 ## 4.10 data-on-
 
 **Syntax:**
@@ -1180,3 +1213,52 @@ In this example, the `data-ref` attribute is specified with the `buttonRef` vari
 
 
 In this chapter, we've provided a comprehensive reference for Reken's attributes, explaining their functions and how to use them effectively in your web development projects. These attributes offer a wide range of functionality for creating dynamic and interactive web pages. Understanding when and how to use them is key to harnessing Reken's full potential.
+
+## 4.22 data-import
+
+**Syntax:**
+
+**`data-import`="[name]:[module path] [name]:[module path] ..."**
+
+The `data-import` attribute goes on the `html` element. It loads JavaScript modules before Reken starts and makes each module available to your page under the name you give it. Use it to work with ES modules and libraries from a CDN without writing a module script yourself.
+
+**Example:**
+
+```html
+<html data-import="counter:./counter.mjs">
+ <body>
+  <h2 data-text="Count: ${counter.count}"></h2>
+  <button data-action="counter.increment()">+</button>
+ </body>
+ <script src="../src/reken.js"></script>
+</html>
+```
+
+```javascript
+// counter.mjs
+export let count = 0
+export function increment() { count++ }
+```
+
+Reken loads `counter.mjs`, publishes it as `counter`, and starts. In the page, `counter.count` is the live value of the module's `count`, and the button calls the module's function. After every call to a function of the module, the page is updated. When the function is async, the page is also updated after the returned promise has finished.
+
+Separate several modules with a space. A module from a CDN works the same way:
+
+```html
+<html data-import="snarkdown:https://cdn.jsdelivr.net/npm/snarkdown@2.0.0/dist/snarkdown.modern.js">
+```
+
+```html
+<div data-html="${snarkdown.default('**bold**')}"></div>
+```
+
+Things to know:
+
+* A relative path is resolved against the page.
+* The default export of a module is `name.default`.
+* A module is read-only for the page. Change its state by calling its functions. An assignment such as `counter.count = 5` does not change the module, and it throws a `TypeError` in strict code, which includes the code in your `data-action` and `data-on-*` attributes.
+* Exported classes work with `new`, `instanceof` and static methods.
+* Only the top-level exported functions update the page when they are called. A function nested in an exported object, a timer inside the module, or any other change the module makes on its own does not update the page by itself. Call a function of the module from the page, or put the update in an `await` handler.
+* If the name is not a valid variable name, or the name is already in use as a global, Reken logs a warning with `console.warn` and skips that entry.
+* If a module cannot be loaded, Reken logs the error with `console.error` and still starts. The name of that module is then not defined in the page.
+* A plain `<script>` in the page runs while the page is parsed, before the modules are loaded, so it cannot use them. Use `data-var` to set up values that need a module, for example `data-var="let data = d3.ticks(-2, 2, 200)"`.

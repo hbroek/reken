@@ -1,20 +1,78 @@
 /* Tweaks on top of the mvp.css */
+
+/* Reken: navy and neon orange. The colors are set on body, because they must override the mvp.css
+   variables on :root. */
 body {
-    --color: rgb(32, 83, 122);
-    --color-accent: var(--color-secondary-accent);
-    --color-bg: #fff;
-    --color-bg-secondary: #e9e9e9;
-    --color-link: rgb(32, 83, 122);
-    --color-secondary: hsl(35, 86%, 57.8%);
-    --color-secondary-accent: hsl(35, 95%, 90%);
-    --color-shadow: #f4f4f4;
-    --color-table: var(--color-secondary);
-    --color-text: #000;
-    --color-text-secondary: #999;
+    --border-radius: 8px;
+    --box-shadow: 0 6px 20px;
+    --color: #123a7a;
+    --color-accent: #ff7a001a;
+    --color-bg: #ffffff;
+    --color-bg-secondary: #dfe9f7;
+    --color-link: #123a7a;
+    --color-secondary: #ff7a00;
+    --color-secondary-accent: #ff7a0024;
+    --color-shadow: #123a7a2b;
+    --color-table: #ff7a00;
+    --color-text: #0b1b33;
+    --color-text-secondary: #5b6b82;
+    --color-scrollbar: #bcd0ee;
+    --hover-brightness: 1.1;
+    --line-height: 1.6;
+}
+
+/* Dark mode follows the visitor's system setting. */
+@media (prefers-color-scheme: dark) {
+    body {
+        --color: #8db4ff;
+        --color-accent: #8db4ff26;
+        --color-bg: #0f172a;
+        --color-bg-secondary: #1e293b;
+        --color-link: #8db4ff;
+        --color-secondary: #ffa133;
+        --color-secondary-accent: #ffa13326;
+        --color-shadow: #00000066;
+        --color-table: #8db4ff;
+        --color-text: #e2e8f0;
+        --color-text-secondary: #94a3b8;
+        --color-scrollbar: #334155;
+        --hover-brightness: 1.15;
+    }
+
+    input,
+    select,
+    textarea {
+        background: var(--color-bg-secondary);
+        color: var(--color-text);
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+        color: var(--color-text-secondary);
+    }
 }
 
 mark {
     background-color: var(--color-secondary-accent);
+    color: var(--color-text);
+}
+
+/* White text on the bright orange header is too faint, so the header text is dark */
+table thead th {
+    color: #0b1b33;
+}
+
+/* The browser default for dialog is white with black text, so follow the theme */
+dialog {
+    background: var(--color-bg);
+    color: var(--color-text);
+    border: none;
+    padding: 0;
+    border-radius: var(--border-radius);
+}
+
+dialog::backdrop {
+    background: #0b1b3399;
 }
 
 footer,
@@ -32,6 +90,12 @@ code.example {
     color: #FCFCFC;
     background: black;
     padding: 1em;
+}
+
+/* The code samples are always dark, so the highlighted part needs light text */
+code.example mark {
+    background-color: #ff7a0059;
+    color: #ffffff;
 }
 
 [data-component=star] {

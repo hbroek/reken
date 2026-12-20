@@ -50,6 +50,78 @@ class $RekenBase {
         }
     }
 
+    // True while a controller is running, bindings are evaluated then. Wrapped module functions use it to tell
+    // a call from a binding (no recalculation wanted) from a call from an event handler.
+    static calculating = false
+    static runController(instance) {
+        const wasCalculating = $RekenBase.calculating
+        $RekenBase.calculating = true
+        try {
+            instance.controller({})
+        } finally {
+            $RekenBase.calculating = wasCalculating
+        }
+    }
+
+    // Handlers that contain await. While one is pending the page is redrawn, at most every 50 ms and only
+    // when the browser is about to paint, so variables an async function changes between awaits show up
+    // without the user asking for it. A hidden tab paints nothing, so it redraws nothing.
+    static pendingHandlers = 0
+    static pendingFrame = undefined
+    static trackHandler(promise, finish) {
+        $RekenBase.pendingHandlers++
+        if ($RekenBase.pendingFrame === undefined) {
+            let lastRedraw = performance.now()
+            const onFrame = (now) => {
+                if (now - lastRedraw >= 50) {
+                    lastRedraw = now
+                    document.body.parentElement.$class?.nextTick()
+                }
+                $RekenBase.pendingFrame = requestAnimationFrame(onFrame)
+            }
+            $RekenBase.pendingFrame = requestAnimationFrame(onFrame)
+        }
+        const done = () => {
+            if (--$RekenBase.pendingHandlers === 0) {
+                cancelAnimationFrame($RekenBase.pendingFrame)
+                $RekenBase.pendingFrame = undefined
+            }
+            finish()
+        }
+        promise.then(done, (error) => {
+            console.error('error', error)
+            done()
+        })
+    }
+
+    // Run the controller for the first time and dispatch rekenready.
+    // A ReferenceError while the page is still loading is most likely a global that a deferred or module
+    // script has not defined yet; those run just before DOMContentLoaded, so try once more then.
+    static firstControllerRun(instance) {
+        const run = () => {
+            $RekenBase.runController(instance)
+            document.body.dispatchEvent(new CustomEvent('rekenready', {}))
+            $RekenBase.resolveReady?.()
+        }
+        try {
+            run()
+        } catch (error) {
+            if (!(error instanceof ReferenceError))
+                throw error
+            if (document.readyState !== 'loading') {
+                console.error('error', error)
+                return
+            }
+            document.addEventListener('DOMContentLoaded', () => {
+                try {
+                    run()
+                } catch (retryError) {
+                    console.error('error', retryError)
+                }
+            }, {once: true})
+        }
+    }
+
     static processRestCall(elem, _url, _options, modelUpdate) {
         //  Check if there is a fetch on the _options if true than initiate the rest call other return without action
         if (_options && typeof _options.fetch !== 'undefined') {
@@ -346,7 +418,7 @@ class $RekenBase {
 // Generate code
 {   
     const reken = {}
-    reken.version = '0.11.3.0';
+    reken.version = '0.12.0.0';
     reken.routing_path;
 
     let componentRegistry = {}
@@ -1360,17 +1432,34 @@ class $RekenBase {
                 })
             }
 
-            //Add event handler code
-            output.push("    " + event.handlerCode)   
-
+            // A handler with await runs as an async closure. Its state is saved when the first await is reached
+            // and again when it settles, so the page can show the state set before the await.
+            const isAsyncHandler = /\bawait\b/.test(event.handlerCode)
+            const saveCode = []
             //Notify if value argument has changed
             for (let valueVar of bindKeys) {
-                output.push("    if ("+valueVar+"!==this."+valueVar+") $root.dispatchEvent(new CustomEvent('bind_"+valueVar+"', {detail:{'value':"+valueVar+"},bubbles: true}))");
+                saveCode.push("    if ("+valueVar+"!==this."+valueVar+") $root.dispatchEvent(new CustomEvent('bind_"+valueVar+"', {detail:{'value':"+valueVar+"},bubbles: true}))");
             }
-
             for (let _var of stateVars.filter((_v)=>_v!='$root'))
-                output.push(`    this.${_var} = ${_var}`)
-            
+                saveCode.push(`    this.${_var} = ${_var}`)
+
+            //Add event handler code
+            if (isAsyncHandler) {
+                output.push("    const $save = () => {")
+                output.push(...saveCode)
+                output.push("    }")
+                output.push("    const $handlerPromise = (async () => {")
+                output.push("    " + event.handlerCode)
+                output.push("    })()")
+                output.push("    $save()")
+                output.push("    this.nextTick()")
+                output.push("    $RekenBase.trackHandler($handlerPromise, () => { $save(); this.nextTick() })")
+                output.push("  }");
+                continue;
+            }
+            output.push("    " + event.handlerCode)   
+            output.push(...saveCode)
+
             if (!(event.deferredUpdate || event.eventType === 'timer'|| event.eventType === 'interval')) 
                 output.push("    this.nextTick()");
             output.push("  }");
@@ -1382,6 +1471,9 @@ class $RekenBase {
     }
     
     // Load first template script and isolate the state variables.
+    // A line that starts a component method: 'function name(' or 'async function name('
+    const isFunctionLine = (line) => /^(async\s+)?function\b/.test(line)
+
     const getStateVars = (templateElement, varArray) => {
         let stateVars = []
         let initCode = []
@@ -1391,7 +1483,7 @@ class $RekenBase {
                 let _code =  scriptElement.textContent.split(/\r?\n/); // Create array of state init code.
                 for (let line of _code) {
                     line = line.trim()
-                    if (line.startsWith('function'))
+                    if (isFunctionLine(line))
                         break;
                     if (line == '' || !(line.startsWith('let') || line.startsWith('const')))
                         continue;
@@ -1422,13 +1514,14 @@ class $RekenBase {
                 let _code =  scriptElement.textContent.split(/\r?\n/); // Create array of state init code.
                 for (let line of _code) {
                     line = line.trim()
-                    if (line.startsWith('function')) {
+                    if (isFunctionLine(line)) {
                         beforeFunctions = false
-                        line = line.substring(8)
+                        const asyncPrefix = /^async\s/.test(line) ? 'async ' : ''
+                        line = line.replace(/^(async\s+)?function/, '')
                         let _funcName = line.substring(0,line.indexOf('(')).trim()
                         let _params = line.substring(_funcName.length+1, line.indexOf(')')+1).trim()
 
-                        initCode.push('  '+line.trim()); // Add state init code to class constructor
+                        initCode.push('  '+asyncPrefix+line.trim()); // Add method declaration to the class
                         for (let _var of stateVars)
                             initCode.push(`    let ${_var} = this.${_var}`)
 
@@ -1858,8 +1951,7 @@ class $RekenBase {
             definition.push("let $mainInstance = $main.createInstance(document.body.parentElement)")
             definition.push("document.body.parentElement.$class = $mainInstance");
             definition.push("document.body.dispatchEvent(new CustomEvent('rekeninitialized', {}))")
-            definition.push("$mainInstance.controller({})")
-            definition.push("document.body.dispatchEvent(new CustomEvent('rekenready', {}))")
+            definition.push("$RekenBase.firstControllerRun($mainInstance)")
 
             let definitionString = definition.join('\n')
             // console.log(definitionString)
@@ -1902,17 +1994,134 @@ class $RekenBase {
     }
     /* Force executing the controller, only call as last resort for example after async model updates */
     reken.force_calculate = () => {
-        document.body.parentElement.$class.controller({})
+        $RekenBase.runController(document.body.parentElement.$class)
     }
     reken.forceCalculate = () => {
         console.warn('reken.forceCalculate is deprecated; please use reken.force_calculate. [as of 0.9.2]')
         reken.force_calculate();
     }
+    // Readiness gate: let the page hold back the first run of the controller until its own async work is done.
+    //   reken.hold(promise)  wait for the promise (a rejection is logged, Reken then starts anyway)
+    //   reken.hold()         wait until reken.start() is called
+    //   reken.ready          promise that resolves once rekenready has been dispatched
+    // Call hold before the module's first await, it is too late once Reken has started.
+    const holds = []
+    let releaseManualHold = null
+    let startBegun = false
+    let resolveReady
+    reken.ready = new Promise(resolve => { resolveReady = resolve })
+    $RekenBase.resolveReady = () => resolveReady()
+    reken.hold = (promise) => {
+        if (startBegun) {
+            console.warn('reken.hold: Reken has already started, this hold is ignored');
+        } else if (promise === undefined) {
+            if (releaseManualHold === null) {
+                holds.push(new Promise(resolve => { releaseManualHold = resolve }))
+            }
+        } else {
+            holds.push(Promise.resolve(promise).catch(error => { console.error('error', error) }))
+        }
+        return reken
+    }
+    reken.start = () => {
+        if (releaseManualHold !== null) {
+            releaseManualHold()
+            releaseManualHold = null
+        }
+    }
+    // data-import on the html element: name:path pairs, separated by white space.
+    //   <html data-import="counter:./counter.mjs stats:./stats.mjs">
+    // Every module is loaded before Reken starts and its namespace is published as a global with the given
+    // name, so a template can use counter.count and counter.increment().
+    // A call to a function of the module from a template schedules a recalculation, after the returned promise
+    // has settled when it is an async function, so the page follows without calling reken.force_calculate().
+    const scheduleRecalculation = () => {
+        document.body.parentElement.$class?.nextTick()
+    }
+    const wrapNamespace = (namespace) => {
+        const wrappers = new WeakMap()
+        return new Proxy(namespace, {
+            get(target, property) {
+                const value = target[property]
+                if (typeof value !== 'function')
+                    return value
+                if (!wrappers.has(value)) {
+                    // A Proxy and not a wrapper function, so a class keeps working with new, static members and instanceof
+                    wrappers.set(value, new Proxy(value, {
+                        apply(fn, thisArgument, args) {
+                            const result = Reflect.apply(fn, target, args)
+                            // A binding that calls a function runs inside a recalculation, do not start another one
+                            if (!$RekenBase.calculating) {
+                                if (result && typeof result.then === 'function')
+                                    result.then(scheduleRecalculation, scheduleRecalculation)
+                                scheduleRecalculation()
+                            }
+                            return result
+                        }
+                    }))
+                }
+                return wrappers.get(value)
+            }
+        })
+    }
+    const importModules = async (specification) => {
+        const entries = specification.trim().split(/\s+/).filter(entry => entry !== '')
+        await Promise.all(entries.map(async (entry) => {
+            const colon = entry.indexOf(':')
+            const name = colon > 0 ? entry.substring(0, colon) : ''
+            const path = entry.substring(colon + 1)
+            if (!/^[A-Za-z_$][\w$]*$/.test(name) || path === '') {
+                console.warn(`reken data-import: "${entry}" is not a name:path pair with a valid name, it is skipped`)
+                return
+            }
+            if (name in globalThis) {
+                console.warn(`reken data-import: "${name}" already exists as a global, it is skipped`)
+                return
+            }
+            let namespace
+            try {
+                // Resolve against the page, import() alone would resolve against this script
+                namespace = await import(new URL(path, document.baseURI).href)
+            } catch (error) {
+                console.error(`reken data-import: could not load "${name}" from ${path}`, error)
+                return
+            }
+            if (name in globalThis) {
+                console.warn(`reken data-import: "${name}" was defined while its module loaded, it is skipped`)
+                return
+            }
+            globalThis[name] = wrapNamespace(namespace)
+        }))
+    }
+    const waitForHolds = async () => {
+        // Module scripts run after the page has been parsed, so give them the chance to call reken.hold first.
+        // A module script that comes after this script in the page cannot be seen yet: mark the page with
+        // <html data-reken-hold> in that case.
+        if (document.readyState === 'loading' &&
+            (document.querySelector('script[type="module"]') || document.documentElement.hasAttribute('data-reken-hold'))) {
+            await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once: true}))
+        }
+        let seen = 0
+        while (seen < holds.length) {
+            const batch = holds.slice(seen)
+            seen = holds.length
+            await Promise.all(batch)
+        }
+        startBegun = true
+    }
+
     // Export the reken global object
     globalThis.reken = reken;
+    // The generated code refers to $RekenBase as a global; a class declaration is not a property of globalThis
+    // (and is not global at all when this file is loaded as a module), so publish it explicitly.
+    globalThis.$RekenBase = $RekenBase;
 
     if (!isServerGenerated()) {
+        const importSpecification = document.documentElement.getAttribute('data-import')
+        if (importSpecification)
+            reken.hold(importModules(importSpecification))
         processIncludes(document.body.parentElement)
+        .then(waitForHolds)
         .then((result) => {
             if (!isServerGenerated()) {
                 processShortHandComponentNames();

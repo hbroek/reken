@@ -14,6 +14,8 @@ The `reken` object is the main entry point to Reken's JavaScript API. It provide
 
 * `reken.forceCalculate()`: (Deprecated) This is an older method for forcing Reken to recalculate and update the user interface. It is recommended to use `reken.force_calculate()` instead.
 
+* `reken.hold(promise)`, `reken.start()` and `reken.ready`: control when Reken starts, see section 6.7.
+
 * `rekenready` and `rekeninitialized` events. The events are fired on the HTML page's body event when Reken finishes initializing and/or updates the UI during startup.
 
 ## 6.2 reken.version
@@ -56,7 +58,9 @@ window.requestAnimationFrame(animate);
 </script>
 ```
 
-In this example we make use of the `requestAnimationFrame` to move a div element across the screen by updating the `count` variable. By calling the `reken.force_recalculate` it executes the value of the `data-style` attribute.
+In this example we make use of the `requestAnimationFrame` to move a div element across the screen by updating the `count` variable. By calling the `reken.force_calculate` it executes the value of the `data-style` attribute.
+
+You do not need `reken.force_calculate()` for work that Reken can follow. Event handlers update the page when they finish, and a handler with `await` updates the page while it is waiting (see section 4.9). Calls to functions of a module loaded with `data-import` update the page as well (see section 4.22). The function is meant for changes that Reken cannot see, such as the animation frame above.
 
 ## 6.4 reken.forceCalculate() (Deprecated)
 
@@ -88,5 +92,81 @@ The `rekeninitialized` event is similar to the `rekenready` event. It is fired w
 ```
 
 In this example we initialize a variable `myValue` with 100. But just before Reken updates the UI the first time, we update the myValue in the rekenInitialized event.  
+
+## 6.7 Controlling when Reken starts
+
+Reken normally starts as soon as the page has been parsed. When a page needs something to be ready first, such as a module with top-level `await`, Reken can wait for it.
+
+### 6.7.1 reken.hold(promise)
+
+`reken.hold(promise)` makes Reken wait until the promise has settled before it starts. You can hold more than one promise; Reken starts when all of them have settled.
+
+The natural place is a module script that imports Reken and prepares something first:
+
+```html
+<span data-text="${settings.title}"></span>
+
+<script type="module">
+ import reken from './src/reken.mjs'
+
+ reken.hold(load())
+
+ async function load() {
+  const response = await fetch('settings.json')
+  globalThis.settings = await response.json()
+ }
+</script>
+```
+
+The page is first drawn after `settings` has been loaded, so the binding never sees an empty value.
+
+If you use the classic script tag, Reken does not know that a module script is going to call `reken.hold`. Mark the page with `data-reken-hold` on the `html` element. A module script placed after the Reken script can then call `reken.hold` too:
+
+```html
+<html data-reken-hold>
+ <body>
+  <span data-text="${settings.title}"></span>
+ </body>
+ <script src="./src/reken.js"></script>
+ <script type="module">
+  reken.hold(load())
+  async function load() {
+   const response = await fetch('settings.json')
+   globalThis.settings = await response.json()
+  }
+ </script>
+</html>
+```
+
+If a module script is already in the document before the Reken script is loaded (for example in the `head`), Reken sees it and waits for the page to finish loading, so a `reken.hold` call in that module is in time as well. A module script that comes after the Reken script, without `data-reken-hold`, cannot be seen. Use the marker, or `data-import` (section 4.22), for that case.
+
+If a held promise is rejected, Reken logs the error with `console.error` and starts anyway, so a failing module does not leave a blank page. Calling `reken.hold` after Reken has started logs a warning and has no effect.
+
+### 6.7.2 reken.start()
+
+Calling `reken.hold()` without a promise holds Reken until you call `reken.start()`:
+
+```html
+<script type="module">
+ import reken from './src/reken.mjs'
+
+ reken.hold()
+ setTimeout(() => reken.start(), 500)
+</script>
+```
+
+`reken.start()` releases the hold made without arguments. Holds made with a promise are still waited for.
+
+### 6.7.3 reken.ready
+
+`reken.ready` is a promise that resolves when Reken has started and has made the first update of the page. It resolves at the same moment the `rekenready` event is fired.
+
+```html
+<script type="module">
+ import reken from './src/reken.mjs'
+ await reken.ready
+ console.log('Reken is running')
+</script>
+```
 
 By understanding and using the `reken` object and the startup events `rekenready` and `rekeninitialized`, you gain more control over the behavior of Reken in your web application. The ability to manually trigger updates can be valuable when you need precise control over when and how your UI responds to changes and events.

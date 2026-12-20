@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<!-- data-import loads the module before Reken starts and makes it available as `counter`.
+     counter.count is live, and the page redraws after every call to a function of the module,
+     also after an async function has finished. The module itself is read-only for the page:
+     change its state by calling its functions. -->
+<html lang="en" data-import="counter:./esm-counter.mjs">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0' >
+    <link rel="stylesheet" href="https://unpkg.com/mvp.css">
+    <link rel="stylesheet" href="../assets/reken.css"/>
+    <title>Reken - ES module counter</title>
+    <style>
+        section.buttons {
+            display: flex;
+            justify-content: center;
+            gap: 0.5em;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Reken - ES module counter</h1>
+        <source-code sourceurl="document.location.href"></source-code>
+    </header>
+
+    <main>
+        <section>
+            <h2 data-text="Count: ${counter.count}"></h2>
+        </section>
+        <section>
+            <div data-text="${counter.isEven() ? 'Even' : 'Odd'}, step ${counter.step}"></div>
+        </section>
+        <section class="buttons">
+            <button data-action="counter.decrement()" type="button">-</button>
+            <button data-action="counter.increment()" type="button">+</button>
+            <button data-action="counter.incrementLater()" type="button">+ in 1 second</button>
+            <button data-action="counter.reset()" type="button">Reset</button>
+        </section>
+        <section class="buttons">
+            <button data-action="counter.setStep(1)" type="button">Step 1</button>
+            <button data-action="counter.setStep(5)" type="button">Step 5</button>
+        </section>
+        <section>
+            <div>The state and the functions come from <code>esm-counter.mjs</code>, loaded with <code>data-import</code>.</div>
+        </section>
+    </main>
+</body>
+
+<div data-include="includes/demo-lib.html"></div>
+
+<script src="../src/reken.js"></script>
+</html>

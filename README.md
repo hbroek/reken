@@ -1,4 +1,4 @@
-# ![Reken logo; blue html representing elements intertwined with orange reken elements](/assets/reken-logo.png)
+# <picture><source media="(prefers-color-scheme: dark)" srcset="/assets/reken-logo-dark.png"><img alt="Reken logo; blue html representing elements intertwined with orange reken elements" src="/assets/reken-logo.png"></picture>
 
 **Reken** _Dutch singular verb for calculate. Pronounce: **Ray - ken**_
 
@@ -35,6 +35,7 @@ Reken relies on a few `data-*` attributes that empower any HTML element to:
 - Create repeating HTML such as selections, lists or tables.
 - Makes it real easy to accept and process user input through events.
 - Loads from a JSON REST endpoint and provides classes to monitor the rest call status.
+- Works with async code and ES modules: use `await` in event handlers and load modules or CDN libraries with `data-import`.
 - Automatically updates the DOM.
 
 When a page with Reken attributes is loaded, Reken will build a setup controller and a runtime controller.
@@ -58,6 +59,8 @@ Install Reken.js on your server and add a script tag **at the bottom of your web
   <script src="reken.js"></script>
 </html>
 ```
+
+Reken can also be imported from a module script. `import reken from './src/reken.mjs'` loads `reken.js` and returns the `reken` object.
 
 ## Browser support
 Reken relies on a number of ES6 features and therefor supports the following browsers:
@@ -88,6 +91,7 @@ The variable vrb will contain the propery **index** and when bound to an array a
 `<ul data-for="vrb:_array"><li data-text=${vrb.index} - ${vrb.item}></li></ul>` will render the index and the value of the array for each element in the array. An optional 3rd integer end parameter lets the for loop continue until it reaches the end value. When a 4th integer end value is specified the loop starts at the begin value which is in this case the third parameter and end at the 4th parameters. For example `<data-for="vrb:10:end">` or `<data-for="vrb:myarray:start:end">`
 - **data-action**: javascript code that gets executed in the event. In the code snippet you have access to the event details through the e variable. You can specify on optional boolean expression seperated by a colon and that precedes the code to indicate whether the event handling is active.
 - **data-on-<eventname>**: takes javascript code that gets executed in the event. In the code snippet you have access to the variable the event details through the e variable. You can specify on optional boolean expression seperated by a colon and that precedes the code to indicate whether the event handling is active. For example `<div data-on-mousemove="active:console.log('moving');">`
+  - The code can contain `await`. The state set before the `await` is shown right away, and the page keeps updating while the handler waits. For example `data-action="status='Saving...'; await save(); status='Saved'"`. No `reken.force_calculate()` is needed, also not for page variables that an async function changes between its own awaits. This works for `data-on-<eventname>`, `data-timer` and `data-interval` as well. A rejected `await` is logged with `console.error` and the page keeps working.
 - **data-timer**: javascript code that gets executed after a specified time. The data-timer value consists of 3 parts separated by colons. First the time after the code gets triggered (in ms). Second a boolean expression. When true the timer will start. Note if the expression turns false before the timer is triggered the code will NOT execute. And third the code to execute. For example `<div data-timer="500:startTimer:console.log('timer is done');startTimer=false"/>` This code will print "timer is done" after 500ms when startTimer becomes true. And since the timer sets the boolean to false, will not start another timer again. 
 - **data-interval**: javascript code that gets executed after a specified interval time. Like with the data-timer, the data-interval value consists of 3 parts separated by colons. First the interval each time the code gets triggered (in ms). Second a boolean expression. When true the intervals will start. Note if the expression turns false the intervals will stop. And third the code to execute. For example `<div data-interval="300:startInterval:console.log('Another 300ms interval passed')/>` This code will print "Another 300ms interval passed" every 300ms when startInterval becomes true. Both the timer value as well as the trigger expression can be variables that are initialized with a default value. `<div data-interval="intervalVar=100:startTrigger=false:console.log('Another 300ms interval passed')/>`
 - **data-rest**: Takes a javascript variable and a rest service JSON endpoint url, separated by a colon. Once the rest service call is resolved the javascript variable contains the object representing the json. An optional property path in the resultset can be specified. When the url changes the rest call gets executed again. The url is an evaluated template string. That is how you can parameterize your rest calls.
@@ -126,6 +130,11 @@ You can also specify component state by specifying a script tag and initialize v
 - **data-include**: Include an external HTML file into the HTML document with the data-include element. This allows you to import a component library or import commonly used HTML fragments like a header and/or a footer. The syntax is: `<div data-include="mylibrary.html">`. It also support subfolders such as: `<div data-include="includes/mylibrary.html">`. Included files themselves may include other HTML files. Note use wisely as the more includes the longer it takes for a page to render.
 - **data-ref**: With the data-ref attribute, you can specify the variable name Reken will assign the element reference of the attribute's HTMLElement. For example `<input data-ref="inputControl"/>`. The already declared variables `inputControl` will refer to the input control HTMLElement. Your javascript code can now access its properties and methods. Note, when applying Reken correctly, there should only be a few use cases to do this. Some are: setting/checking focus on an element or working with 3rd-party libraries that need a reference to an HTML element. The data-ref attribute can also be a variable definition. `<input data-ref="let inputControl"/>`.
 - **data-var**: With the data-var attribute, you can specify a javascript variable(s). The variable will be initialized with the value of the attribute. For example `<div data-var="myVar=10;myVar2=20">`. The variable `myVar` will be initialized with the value `10` and `myVar2` will be initialized with the value `20`. Variables can be used in the data-text, data-html, data-style and data-class attributes. All other Reken attributes that require a variable can specify a variable declaration. For example `<input data-value="let myVar = 10">`.
+- **data-import**: Set on the `html` element. Loads JavaScript modules before Reken starts and makes each one available as a variable. The syntax is `<html data-import="name:path name2:path2">`. For example `<html data-import="counter:./counter.mjs">` lets you use `counter.count` in your page and call `counter.increment()` from `data-action`. This also works for libraries on a CDN, for example `data-import="snarkdown:https://cdn.jsdelivr.net/npm/snarkdown@2.0.0/dist/snarkdown.modern.js"`. The default export is `name.default`.
+  - After every call to a function of the module, and after the promise of an async function has finished, the page updates.
+  - The module is read-only for the page, change its state by calling its functions. Exported classes work with `new`.
+  - A name that is not a valid variable name or already exists as a global is skipped with a warning. A module that fails to load is logged with `console.error` and Reken still starts.
+  - A plain script in the page runs before the modules are loaded. Use `data-var` to set up values that need a module.
 
 Look at the demos and the Reken REPL for more examples and usages. 
 
@@ -137,6 +146,11 @@ It has the following public members:
 - **version** property; The Reken version number
 - **force_calculate** function; Force reken to run its model and update the UI. Normally this happens automatically when using Reken events. However if you have, for example, promises resolving that are not initiated by Reken, you can call `reken.force_calculate()`.
 - **forceCalculate** function; Deprecated. See `force_calculate`.
+- **hold(promise)** function; Makes Reken wait until the promise has settled before it starts, for example for a module that needs to load something first. A rejected promise is logged and Reken starts anyway. Reken also waits for the page to finish loading when the page contains a module script, or when the `html` element has the `data-reken-hold` attribute.
+- **start** function; Call `reken.hold()` without an argument to hold Reken, and `reken.start()` to release it.
+- **ready** property; A promise that resolves when Reken has started and made the first update. Use `await reken.ready` in a module script.
+
+Reken follows event handlers, `await` in handlers, `data-rest` calls and calls to functions of modules loaded with `data-import`. You only need `force_calculate` for changes Reken cannot see, such as a module that changes its own state from a timer.
 
 ## Gotchas / limitations
 In this section we discuss some of Reken's gotchas / limitations, hopefully this will help avoid you pulling your head out when you encounter them. We hope to address some of these at some point in the future, but nor guarantees.
