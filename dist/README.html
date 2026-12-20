@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8" />
-<title>![Reken logo; blue html representing elements intertwined with orange reken elements](/assets/reken-logo.png)</title>
+<title><picture><source media="(prefers-color-scheme: dark)" srcset="/assets/reken-logo-dark.png"><img alt="Reken logo; blue html representing elements intertwined with orange reken elements" src="/assets/reken-logo.png"></picture></title>
 <style>
 .markdown-body .octicon {
   display: inline-block;
@@ -1009,7 +1009,7 @@
 </head>
 <body>
 <article class="markdown-body">
-<div class="markdown-heading"><h1 class="heading-element"><a target="_blank" rel="noopener noreferrer" href="/assets/reken-logo.png"><img src="/assets/reken-logo.png" alt="Reken logo; blue html representing elements intertwined with orange reken elements" style="max-width: 100%;"></a></h1><a id="" class="anchor" aria-label="Permalink: " href="#"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<div class="markdown-heading"><h1 class="heading-element"><themed-picture data-catalyst-inline="true"><picture><source media="(prefers-color-scheme: dark)" srcset="/assets/reken-logo-dark.png"><a target="_blank" rel="noopener noreferrer" href="/assets/reken-logo.png"><img alt="Reken logo; blue html representing elements intertwined with orange reken elements" src="/assets/reken-logo.png" style="max-width: 100%;"></a></picture></themed-picture></h1><a id="" class="anchor" aria-label="Permalink: " href="#"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p><strong>Reken</strong> <em>Dutch singular verb for calculate. Pronounce: <strong>Ray - ken</strong></em></p>
 <p><strong>Quickly create data-driven HTML pages with an 'HTML First' approach, using powerful new HTML attributes.</strong></p>
 <p>For live demos, REPL and more information, visit the <a href="http://www.reken.dev" rel="nofollow">Reken website</a>.</p>
@@ -1043,6 +1043,7 @@
 <li>Create repeating HTML such as selections, lists or tables.</li>
 <li>Makes it real easy to accept and process user input through events.</li>
 <li>Loads from a JSON REST endpoint and provides classes to monitor the rest call status.</li>
+<li>Works with async code and ES modules: use <code>await</code> in event handlers and load modules or CDN libraries with <code>data-import</code>.</li>
 <li>Automatically updates the DOM.</li>
 </ul>
 <p>When a page with Reken attributes is loaded, Reken will build a setup controller and a runtime controller.</p>
@@ -1056,6 +1057,7 @@
   <span class="pl-kos">&lt;</span><span class="pl-ent">body</span><span class="pl-kos">&gt;</span><span class="pl-kos">&lt;/</span><span class="pl-ent">body</span><span class="pl-kos">&gt;</span>
   <span class="pl-kos">&lt;</span><span class="pl-ent">script</span> <span class="pl-c1">src</span>="<span class="pl-s">reken.js</span>"<span class="pl-kos">&gt;</span><span class="pl-kos">&lt;/</span><span class="pl-ent">script</span><span class="pl-kos">&gt;</span>
 <span class="pl-kos">&lt;/</span><span class="pl-ent">html</span><span class="pl-kos">&gt;</span></pre></div>
+<p>Reken can also be imported from a module script. <code>import reken from './src/reken.mjs'</code> loads <code>reken.js</code> and returns the <code>reken</code> object.</p>
 <div class="markdown-heading"><h2 class="heading-element">Browser support</h2><a id="user-content-browser-support" class="anchor" aria-label="Permalink: Browser support" href="#browser-support"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p>Reken relies on a number of ES6 features and therefor supports the following browsers:</p>
 <ul>
@@ -1106,6 +1108,9 @@ The variable vrb will contain the propery <strong>index</strong> and when bound 
 </li>
 <li>
 <p><strong>data-on-</strong>: takes javascript code that gets executed in the event. In the code snippet you have access to the variable the event details through the e variable. You can specify on optional boolean expression seperated by a colon and that precedes the code to indicate whether the event handling is active. For example <code>&lt;div data-on-mousemove="active:console.log('moving');"&gt;</code></p>
+<ul>
+<li>The code can contain <code>await</code>. The state set before the <code>await</code> is shown right away, and the page keeps updating while the handler waits. For example <code>data-action="status='Saving...'; await save(); status='Saved'"</code>. No <code>reken.force_calculate()</code> is needed, also not for page variables that an async function changes between its own awaits. This works for <code>data-on-&lt;eventname&gt;</code>, <code>data-timer</code> and <code>data-interval</code> as well. A rejected <code>await</code> is logged with <code>console.error</code> and the page keeps working.</li>
+</ul>
 </li>
 <li>
 <p><strong>data-timer</strong>: javascript code that gets executed after a specified time. The data-timer value consists of 3 parts separated by colons. First the time after the code gets triggered (in ms). Second a boolean expression. When true the timer will start. Note if the expression turns false before the timer is triggered the code will NOT execute. And third the code to execute. For example <code>&lt;div data-timer="500:startTimer:console.log('timer is done');startTimer=false"/&gt;</code> This code will print "timer is done" after 500ms when startTimer becomes true. And since the timer sets the boolean to false, will not start another timer again.</p>
@@ -1185,6 +1190,15 @@ You can create component specific styles, by placing a style tag in the template
 <strong>data-ref</strong>: With the data-ref attribute, you can specify the variable name Reken will assign the element reference of the attribute's HTMLElement. For example <code>&lt;input data-ref="inputControl"/&gt;</code>. The already declared variables <code>inputControl</code> will refer to the input control HTMLElement. Your javascript code can now access its properties and methods. Note, when applying Reken correctly, there should only be a few use cases to do this. Some are: setting/checking focus on an element or working with 3rd-party libraries that need a reference to an HTML element. The data-ref attribute can also be a variable definition. <code>&lt;input data-ref="let inputControl"/&gt;</code>.</li>
 <li>
 <strong>data-var</strong>: With the data-var attribute, you can specify a javascript variable(s). The variable will be initialized with the value of the attribute. For example <code>&lt;div data-var="myVar=10;myVar2=20"&gt;</code>. The variable <code>myVar</code> will be initialized with the value <code>10</code> and <code>myVar2</code> will be initialized with the value <code>20</code>. Variables can be used in the data-text, data-html, data-style and data-class attributes. All other Reken attributes that require a variable can specify a variable declaration. For example <code>&lt;input data-value="let myVar = 10"&gt;</code>.</li>
+<li>
+<strong>data-import</strong>: Set on the <code>html</code> element. Loads JavaScript modules before Reken starts and makes each one available as a variable. The syntax is <code>&lt;html data-import="name:path name2:path2"&gt;</code>. For example <code>&lt;html data-import="counter:./counter.mjs"&gt;</code> lets you use <code>counter.count</code> in your page and call <code>counter.increment()</code> from <code>data-action</code>. This also works for libraries on a CDN, for example <code>data-import="snarkdown:https://cdn.jsdelivr.net/npm/snarkdown@2.0.0/dist/snarkdown.modern.js"</code>. The default export is <code>name.default</code>.
+<ul>
+<li>After every call to a function of the module, and after the promise of an async function has finished, the page updates.</li>
+<li>The module is read-only for the page, change its state by calling its functions. Exported classes work with <code>new</code>.</li>
+<li>A name that is not a valid variable name or already exists as a global is skipped with a warning. A module that fails to load is logged with <code>console.error</code> and Reken still starts.</li>
+<li>A plain script in the page runs before the modules are loaded. Use <code>data-var</code> to set up values that need a module.</li>
+</ul>
+</li>
 </ul>
 <p>Look at the demos and the Reken REPL for more examples and usages.</p>
 <div class="markdown-heading"><h2 class="heading-element">JavaScript API</h2><a id="user-content-javascript-api" class="anchor" aria-label="Permalink: JavaScript API" href="#javascript-api"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
@@ -1197,7 +1211,14 @@ You can create component specific styles, by placing a style tag in the template
 <strong>force_calculate</strong> function; Force reken to run its model and update the UI. Normally this happens automatically when using Reken events. However if you have, for example, promises resolving that are not initiated by Reken, you can call <code>reken.force_calculate()</code>.</li>
 <li>
 <strong>forceCalculate</strong> function; Deprecated. See <code>force_calculate</code>.</li>
+<li>
+<strong>hold(promise)</strong> function; Makes Reken wait until the promise has settled before it starts, for example for a module that needs to load something first. A rejected promise is logged and Reken starts anyway. Reken also waits for the page to finish loading when the page contains a module script, or when the <code>html</code> element has the <code>data-reken-hold</code> attribute.</li>
+<li>
+<strong>start</strong> function; Call <code>reken.hold()</code> without an argument to hold Reken, and <code>reken.start()</code> to release it.</li>
+<li>
+<strong>ready</strong> property; A promise that resolves when Reken has started and made the first update. Use <code>await reken.ready</code> in a module script.</li>
 </ul>
+<p>Reken follows event handlers, <code>await</code> in handlers, <code>data-rest</code> calls and calls to functions of modules loaded with <code>data-import</code>. You only need <code>force_calculate</code> for changes Reken cannot see, such as a module that changes its own state from a timer.</p>
 <div class="markdown-heading"><h2 class="heading-element">Gotchas / limitations</h2><a id="user-content-gotchas--limitations" class="anchor" aria-label="Permalink: Gotchas / limitations" href="#gotchas--limitations"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p>In this section we discuss some of Reken's gotchas / limitations, hopefully this will help avoid you pulling your head out when you encounter them. We hope to address some of these at some point in the future, but nor guarantees.</p>
 <ul>

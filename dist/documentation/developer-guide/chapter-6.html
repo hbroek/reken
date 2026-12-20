@@ -1024,6 +1024,9 @@
 <p><code>reken.forceCalculate()</code>: (Deprecated) This is an older method for forcing Reken to recalculate and update the user interface. It is recommended to use <code>reken.force_calculate()</code> instead.</p>
 </li>
 <li>
+<p><code>reken.hold(promise)</code>, <code>reken.start()</code> and <code>reken.ready</code>: control when Reken starts, see section 6.7.</p>
+</li>
+<li>
 <p><code>rekenready</code> and <code>rekeninitialized</code> events. The events are fired on the HTML page's body event when Reken finishes initializing and/or updates the UI during startup.</p>
 </li>
 </ul>
@@ -1051,7 +1054,8 @@
 
 <span class="pl-smi">window</span><span class="pl-kos">.</span><span class="pl-en">requestAnimationFrame</span><span class="pl-kos">(</span><span class="pl-s1">animate</span><span class="pl-kos">)</span><span class="pl-kos">;</span>
 <span class="pl-kos">&lt;/</span><span class="pl-ent">script</span><span class="pl-kos">&gt;</span></pre></div>
-<p>In this example we make use of the <code>requestAnimationFrame</code> to move a div element across the screen by updating the <code>count</code> variable. By calling the <code>reken.force_recalculate</code> it executes the value of the <code>data-style</code> attribute.</p>
+<p>In this example we make use of the <code>requestAnimationFrame</code> to move a div element across the screen by updating the <code>count</code> variable. By calling the <code>reken.force_calculate</code> it executes the value of the <code>data-style</code> attribute.</p>
+<p>You do not need <code>reken.force_calculate()</code> for work that Reken can follow. Event handlers update the page when they finish, and a handler with <code>await</code> updates the page while it is waiting (see section 4.9). Calls to functions of a module loaded with <code>data-import</code> update the page as well (see section 4.22). The function is meant for changes that Reken cannot see, such as the animation frame above.</p>
 <div class="markdown-heading"><h2 class="heading-element">6.4 reken.forceCalculate() (Deprecated)</h2><a id="user-content-64-rekenforcecalculate-deprecated" class="anchor" aria-label="Permalink: 6.4 reken.forceCalculate() (Deprecated)" href="#64-rekenforcecalculate-deprecated"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p>The <code>reken.forceCalculate()</code> method was used in older versions of Reken to achieve the same functionality as <code>reken.force_calculate()</code>. However, it has been deprecated in favor of the latter. It is recommended to use <code>reken.force_calculate()</code> for initiating Reken updates.</p>
 <div class="markdown-heading"><h2 class="heading-element">6.5 rekenready event</h2><a id="user-content-65-rekenready-event" class="anchor" aria-label="Permalink: 6.5 rekenready event" href="#65-rekenready-event"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
@@ -1069,6 +1073,56 @@
  <span class="pl-k">let</span> <span class="pl-s1">myValue</span> <span class="pl-c1">=</span> <span class="pl-c1">100</span>
 <span class="pl-kos">&lt;/</span><span class="pl-ent">script</span><span class="pl-kos">&gt;</span></pre></div>
 <p>In this example we initialize a variable <code>myValue</code> with 100. But just before Reken updates the UI the first time, we update the myValue in the rekenInitialized event.</p>
+<div class="markdown-heading"><h2 class="heading-element">6.7 Controlling when Reken starts</h2><a id="user-content-67-controlling-when-reken-starts" class="anchor" aria-label="Permalink: 6.7 Controlling when Reken starts" href="#67-controlling-when-reken-starts"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Reken normally starts as soon as the page has been parsed. When a page needs something to be ready first, such as a module with top-level <code>await</code>, Reken can wait for it.</p>
+<div class="markdown-heading"><h3 class="heading-element">6.7.1 reken.hold(promise)</h3><a id="user-content-671-rekenholdpromise" class="anchor" aria-label="Permalink: 6.7.1 reken.hold(promise)" href="#671-rekenholdpromise"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><code>reken.hold(promise)</code> makes Reken wait until the promise has settled before it starts. You can hold more than one promise; Reken starts when all of them have settled.</p>
+<p>The natural place is a module script that imports Reken and prepares something first:</p>
+<div class="highlight highlight-text-html-basic"><pre><span class="pl-kos">&lt;</span><span class="pl-ent">span</span> <span class="pl-c1">data-text</span>="<span class="pl-s">${settings.title}</span>"<span class="pl-kos">&gt;</span><span class="pl-kos">&lt;/</span><span class="pl-ent">span</span><span class="pl-kos">&gt;</span>
+
+<span class="pl-kos">&lt;</span><span class="pl-ent">script</span> <span class="pl-c1">type</span>="<span class="pl-s">module</span>"<span class="pl-kos">&gt;</span>
+ <span class="pl-k">import</span> <span class="pl-s1">reken</span> <span class="pl-k">from</span> <span class="pl-s">'./src/reken.mjs'</span>
+
+ <span class="pl-s1">reken</span><span class="pl-kos">.</span><span class="pl-en">hold</span><span class="pl-kos">(</span><span class="pl-en">load</span><span class="pl-kos">(</span><span class="pl-kos">)</span><span class="pl-kos">)</span>
+
+ <span class="pl-k">async</span> <span class="pl-k">function</span> <span class="pl-en">load</span><span class="pl-kos">(</span><span class="pl-kos">)</span> <span class="pl-kos">{</span>
+  <span class="pl-k">const</span> <span class="pl-s1">response</span> <span class="pl-c1">=</span> <span class="pl-k">await</span> <span class="pl-en">fetch</span><span class="pl-kos">(</span><span class="pl-s">'settings.json'</span><span class="pl-kos">)</span>
+  <span class="pl-s1">globalThis</span><span class="pl-kos">.</span><span class="pl-c1">settings</span> <span class="pl-c1">=</span> <span class="pl-k">await</span> <span class="pl-s1">response</span><span class="pl-kos">.</span><span class="pl-en">json</span><span class="pl-kos">(</span><span class="pl-kos">)</span>
+ <span class="pl-kos">}</span>
+<span class="pl-kos">&lt;/</span><span class="pl-ent">script</span><span class="pl-kos">&gt;</span></pre></div>
+<p>The page is first drawn after <code>settings</code> has been loaded, so the binding never sees an empty value.</p>
+<p>If you use the classic script tag, Reken does not know that a module script is going to call <code>reken.hold</code>. Mark the page with <code>data-reken-hold</code> on the <code>html</code> element. A module script placed after the Reken script can then call <code>reken.hold</code> too:</p>
+<div class="highlight highlight-text-html-basic"><pre><span class="pl-kos">&lt;</span><span class="pl-ent">html</span> <span class="pl-c1">data-reken-hold</span><span class="pl-kos">&gt;</span>
+ <span class="pl-kos">&lt;</span><span class="pl-ent">body</span><span class="pl-kos">&gt;</span>
+  <span class="pl-kos">&lt;</span><span class="pl-ent">span</span> <span class="pl-c1">data-text</span>="<span class="pl-s">${settings.title}</span>"<span class="pl-kos">&gt;</span><span class="pl-kos">&lt;/</span><span class="pl-ent">span</span><span class="pl-kos">&gt;</span>
+ <span class="pl-kos">&lt;/</span><span class="pl-ent">body</span><span class="pl-kos">&gt;</span>
+ <span class="pl-kos">&lt;</span><span class="pl-ent">script</span> <span class="pl-c1">src</span>="<span class="pl-s">./src/reken.js</span>"<span class="pl-kos">&gt;</span><span class="pl-kos">&lt;/</span><span class="pl-ent">script</span><span class="pl-kos">&gt;</span>
+ <span class="pl-kos">&lt;</span><span class="pl-ent">script</span> <span class="pl-c1">type</span>="<span class="pl-s">module</span>"<span class="pl-kos">&gt;</span>
+  <span class="pl-s1">reken</span><span class="pl-kos">.</span><span class="pl-en">hold</span><span class="pl-kos">(</span><span class="pl-en">load</span><span class="pl-kos">(</span><span class="pl-kos">)</span><span class="pl-kos">)</span>
+  <span class="pl-k">async</span> <span class="pl-k">function</span> <span class="pl-en">load</span><span class="pl-kos">(</span><span class="pl-kos">)</span> <span class="pl-kos">{</span>
+   <span class="pl-k">const</span> <span class="pl-s1">response</span> <span class="pl-c1">=</span> <span class="pl-k">await</span> <span class="pl-en">fetch</span><span class="pl-kos">(</span><span class="pl-s">'settings.json'</span><span class="pl-kos">)</span>
+   <span class="pl-s1">globalThis</span><span class="pl-kos">.</span><span class="pl-c1">settings</span> <span class="pl-c1">=</span> <span class="pl-k">await</span> <span class="pl-s1">response</span><span class="pl-kos">.</span><span class="pl-en">json</span><span class="pl-kos">(</span><span class="pl-kos">)</span>
+  <span class="pl-kos">}</span>
+ <span class="pl-kos">&lt;/</span><span class="pl-ent">script</span><span class="pl-kos">&gt;</span>
+<span class="pl-kos">&lt;/</span><span class="pl-ent">html</span><span class="pl-kos">&gt;</span></pre></div>
+<p>If a module script is already in the document before the Reken script is loaded (for example in the <code>head</code>), Reken sees it and waits for the page to finish loading, so a <code>reken.hold</code> call in that module is in time as well. A module script that comes after the Reken script, without <code>data-reken-hold</code>, cannot be seen. Use the marker, or <code>data-import</code> (section 4.22), for that case.</p>
+<p>If a held promise is rejected, Reken logs the error with <code>console.error</code> and starts anyway, so a failing module does not leave a blank page. Calling <code>reken.hold</code> after Reken has started logs a warning and has no effect.</p>
+<div class="markdown-heading"><h3 class="heading-element">6.7.2 reken.start()</h3><a id="user-content-672-rekenstart" class="anchor" aria-label="Permalink: 6.7.2 reken.start()" href="#672-rekenstart"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>Calling <code>reken.hold()</code> without a promise holds Reken until you call <code>reken.start()</code>:</p>
+<div class="highlight highlight-text-html-basic"><pre><span class="pl-kos">&lt;</span><span class="pl-ent">script</span> <span class="pl-c1">type</span>="<span class="pl-s">module</span>"<span class="pl-kos">&gt;</span>
+ <span class="pl-k">import</span> <span class="pl-s1">reken</span> <span class="pl-k">from</span> <span class="pl-s">'./src/reken.mjs'</span>
+
+ <span class="pl-s1">reken</span><span class="pl-kos">.</span><span class="pl-en">hold</span><span class="pl-kos">(</span><span class="pl-kos">)</span>
+ <span class="pl-en">setTimeout</span><span class="pl-kos">(</span><span class="pl-kos">(</span><span class="pl-kos">)</span> <span class="pl-c1">=&gt;</span> <span class="pl-s1">reken</span><span class="pl-kos">.</span><span class="pl-en">start</span><span class="pl-kos">(</span><span class="pl-kos">)</span><span class="pl-kos">,</span> <span class="pl-c1">500</span><span class="pl-kos">)</span>
+<span class="pl-kos">&lt;/</span><span class="pl-ent">script</span><span class="pl-kos">&gt;</span></pre></div>
+<p><code>reken.start()</code> releases the hold made without arguments. Holds made with a promise are still waited for.</p>
+<div class="markdown-heading"><h3 class="heading-element">6.7.3 reken.ready</h3><a id="user-content-673-rekenready" class="anchor" aria-label="Permalink: 6.7.3 reken.ready" href="#673-rekenready"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><code>reken.ready</code> is a promise that resolves when Reken has started and has made the first update of the page. It resolves at the same moment the <code>rekenready</code> event is fired.</p>
+<div class="highlight highlight-text-html-basic"><pre><span class="pl-kos">&lt;</span><span class="pl-ent">script</span> <span class="pl-c1">type</span>="<span class="pl-s">module</span>"<span class="pl-kos">&gt;</span>
+ <span class="pl-k">import</span> <span class="pl-s1">reken</span> <span class="pl-k">from</span> <span class="pl-s">'./src/reken.mjs'</span>
+ <span class="pl-k">await</span> <span class="pl-s1">reken</span><span class="pl-kos">.</span><span class="pl-c1">ready</span>
+ <span class="pl-smi">console</span><span class="pl-kos">.</span><span class="pl-en">log</span><span class="pl-kos">(</span><span class="pl-s">'Reken is running'</span><span class="pl-kos">)</span>
+<span class="pl-kos">&lt;/</span><span class="pl-ent">script</span><span class="pl-kos">&gt;</span></pre></div>
 <p>By understanding and using the <code>reken</code> object and the startup events <code>rekenready</code> and <code>rekeninitialized</code>, you gain more control over the behavior of Reken in your web application. The ability to manually trigger updates can be valuable when you need precise control over when and how your UI responds to changes and events.</p>
 
 </article>

@@ -147,6 +147,21 @@ If you prefer to use a CDN, you can directly link to the Reken library. Here's h
 
 In this example, we're using the jsdelivr CDN to link to the latest version of Reken. You can also reference a specific Reken version. For example `https://cdn.jsdelivr.net/gh/hbroek/reken@v0.9.3/dist/reken.min.js` references Reken version 0.9.3.
 
+### 2.2.3 Using Reken as an ES Module
+
+If your page already uses JavaScript modules, you can import Reken from a module script instead of using a classic script tag:
+
+```html
+<script type="module">
+ import reken from './src/reken.mjs'
+ console.log(reken.version)
+</script>
+```
+
+`reken.mjs` loads `reken.js` and returns the `reken` object. Reken itself keeps running as a classic script that publishes itself on the global object, so the attributes in your page work the same way. The release build contains the same entry file, pointing at the minified library.
+
+A module script is deferred, so Reken starts after the page has been parsed. Reken waits for the page to finish loading before it starts when a module script is present. See section 6.7 for what to do when a module must be ready before Reken starts, and section 4.22 for loading modules with `data-import`.
+
 ## 2.3 Verifying the Installation
 
 To ensure that Reken has been successfully added to your project, you can perform a simple test. In your HTML document, add a `<script>` tag with the following code:
@@ -987,6 +1002,39 @@ You can access the native event details through the `e` variable in the event ha
 
 After the button is clicked, the native click event is logged on the console. The default click behavior is prevented with the `preventDefault` call.
 
+### Using await in an event handler
+
+When the code contains `await`, Reken runs it as an async handler. The state that was set before the first `await` is shown right away, and the page is updated again when the handler has finished.
+
+**Example:**
+
+```html
+<button data-action="saving=true; status='Saving...'; await save(); status='Saved'; saving=false">Save</button>
+<output data-text="${status}"></output>
+```
+
+```javascript
+<script>
+let status = 'Ready'
+let saving = false
+
+async function save() {
+ await new Promise(resolve => setTimeout(resolve, 1500))
+}
+</script>
+```
+
+The output shows `Saving...` immediately and `Saved` after 1.5 seconds. You do not need `reken.force_calculate()`.
+
+While an async handler is waiting, Reken also redraws the page whenever the browser is about to paint, at most every 50 milliseconds. Variables that an async function changes between its own `await` calls are therefore visible as they change, for example to show the progress of a loop or text that streams in. When the last waiting handler has finished, the redrawing stops. A hidden browser tab does not paint, so it is not redrawn.
+
+A few things to know:
+
+* The same applies to `data-on-*`, `data-timer` and `data-interval`. Code with `await` in a `data-interval` starts a new run on every tick, also when the previous run has not finished.
+* If an awaited promise is rejected, Reken logs the error with `console.error`, keeps the state that was set before the `await`, and the page keeps working. The code after the failed `await` does not run.
+* Only code that contains `await` gets this behavior. An action such as `data-action="load()"` that starts an async function without awaiting it is updated once, when the click is handled. Write `await load()` to follow it until it is done.
+* In a component, an async handler works with its own copy of the component state. It saves that state at the first `await` and when it finishes. If something else changes the same component variable while the handler is waiting, the handler's value replaces it at the end.
+
 ## 4.10 data-on-
 
 **Syntax:**
@@ -1661,6 +1709,55 @@ In this example, the `data-ref` attribute is specified with the `buttonRef` vari
 
 In this chapter, we've provided a comprehensive reference for Reken's attributes, explaining their functions and how to use them effectively in your web development projects. These attributes offer a wide range of functionality for creating dynamic and interactive web pages. Understanding when and how to use them is key to harnessing Reken's full potential.
 
+## 4.22 data-import
+
+**Syntax:**
+
+**`data-import`="[name]:[module path] [name]:[module path] ..."**
+
+The `data-import` attribute goes on the `html` element. It loads JavaScript modules before Reken starts and makes each module available to your page under the name you give it. Use it to work with ES modules and libraries from a CDN without writing a module script yourself.
+
+**Example:**
+
+```html
+<html data-import="counter:./counter.mjs">
+ <body>
+  <h2 data-text="Count: ${counter.count}"></h2>
+  <button data-action="counter.increment()">+</button>
+ </body>
+ <script src="../src/reken.js"></script>
+</html>
+```
+
+```javascript
+// counter.mjs
+export let count = 0
+export function increment() { count++ }
+```
+
+Reken loads `counter.mjs`, publishes it as `counter`, and starts. In the page, `counter.count` is the live value of the module's `count`, and the button calls the module's function. After every call to a function of the module, the page is updated. When the function is async, the page is also updated after the returned promise has finished.
+
+Separate several modules with a space. A module from a CDN works the same way:
+
+```html
+<html data-import="snarkdown:https://cdn.jsdelivr.net/npm/snarkdown@2.0.0/dist/snarkdown.modern.js">
+```
+
+```html
+<div data-html="${snarkdown.default('**bold**')}"></div>
+```
+
+Things to know:
+
+* A relative path is resolved against the page.
+* The default export of a module is `name.default`.
+* A module is read-only for the page. Change its state by calling its functions. An assignment such as `counter.count = 5` does not change the module, and it throws a `TypeError` in strict code, which includes the code in your `data-action` and `data-on-*` attributes.
+* Exported classes work with `new`, `instanceof` and static methods.
+* Only the top-level exported functions update the page when they are called. A function nested in an exported object, a timer inside the module, or any other change the module makes on its own does not update the page by itself. Call a function of the module from the page, or put the update in an `await` handler.
+* If the name is not a valid variable name, or the name is already in use as a global, Reken logs a warning with `console.warn` and skips that entry.
+* If a module cannot be loaded, Reken logs the error with `console.error` and still starts. The name of that module is then not defined in the page.
+* A plain `<script>` in the page runs while the page is parsed, before the modules are loaded, so it cannot use them. Use `data-var` to set up values that need a module, for example `data-var="let data = d3.ticks(-2, 2, 200)"`.
+
 
 
 # Chapter 5: Advanced Features
@@ -1978,6 +2075,8 @@ The `reken` object is the main entry point to Reken's JavaScript API. It provide
 
 * `reken.forceCalculate()`: (Deprecated) This is an older method for forcing Reken to recalculate and update the user interface. It is recommended to use `reken.force_calculate()` instead.
 
+* `reken.hold(promise)`, `reken.start()` and `reken.ready`: control when Reken starts, see section 6.7.
+
 * `rekenready` and `rekeninitialized` events. The events are fired on the HTML page's body event when Reken finishes initializing and/or updates the UI during startup.
 
 ## 6.2 reken.version
@@ -2020,7 +2119,9 @@ window.requestAnimationFrame(animate);
 </script>
 ```
 
-In this example we make use of the `requestAnimationFrame` to move a div element across the screen by updating the `count` variable. By calling the `reken.force_recalculate` it executes the value of the `data-style` attribute.
+In this example we make use of the `requestAnimationFrame` to move a div element across the screen by updating the `count` variable. By calling the `reken.force_calculate` it executes the value of the `data-style` attribute.
+
+You do not need `reken.force_calculate()` for work that Reken can follow. Event handlers update the page when they finish, and a handler with `await` updates the page while it is waiting (see section 4.9). Calls to functions of a module loaded with `data-import` update the page as well (see section 4.22). The function is meant for changes that Reken cannot see, such as the animation frame above.
 
 ## 6.4 reken.forceCalculate() (Deprecated)
 
@@ -2052,6 +2153,82 @@ The `rekeninitialized` event is similar to the `rekenready` event. It is fired w
 ```
 
 In this example we initialize a variable `myValue` with 100. But just before Reken updates the UI the first time, we update the myValue in the rekenInitialized event.  
+
+## 6.7 Controlling when Reken starts
+
+Reken normally starts as soon as the page has been parsed. When a page needs something to be ready first, such as a module with top-level `await`, Reken can wait for it.
+
+### 6.7.1 reken.hold(promise)
+
+`reken.hold(promise)` makes Reken wait until the promise has settled before it starts. You can hold more than one promise; Reken starts when all of them have settled.
+
+The natural place is a module script that imports Reken and prepares something first:
+
+```html
+<span data-text="${settings.title}"></span>
+
+<script type="module">
+ import reken from './src/reken.mjs'
+
+ reken.hold(load())
+
+ async function load() {
+  const response = await fetch('settings.json')
+  globalThis.settings = await response.json()
+ }
+</script>
+```
+
+The page is first drawn after `settings` has been loaded, so the binding never sees an empty value.
+
+If you use the classic script tag, Reken does not know that a module script is going to call `reken.hold`. Mark the page with `data-reken-hold` on the `html` element. A module script placed after the Reken script can then call `reken.hold` too:
+
+```html
+<html data-reken-hold>
+ <body>
+  <span data-text="${settings.title}"></span>
+ </body>
+ <script src="./src/reken.js"></script>
+ <script type="module">
+  reken.hold(load())
+  async function load() {
+   const response = await fetch('settings.json')
+   globalThis.settings = await response.json()
+  }
+ </script>
+</html>
+```
+
+If a module script is already in the document before the Reken script is loaded (for example in the `head`), Reken sees it and waits for the page to finish loading, so a `reken.hold` call in that module is in time as well. A module script that comes after the Reken script, without `data-reken-hold`, cannot be seen. Use the marker, or `data-import` (section 4.22), for that case.
+
+If a held promise is rejected, Reken logs the error with `console.error` and starts anyway, so a failing module does not leave a blank page. Calling `reken.hold` after Reken has started logs a warning and has no effect.
+
+### 6.7.2 reken.start()
+
+Calling `reken.hold()` without a promise holds Reken until you call `reken.start()`:
+
+```html
+<script type="module">
+ import reken from './src/reken.mjs'
+
+ reken.hold()
+ setTimeout(() => reken.start(), 500)
+</script>
+```
+
+`reken.start()` releases the hold made without arguments. Holds made with a promise are still waited for.
+
+### 6.7.3 reken.ready
+
+`reken.ready` is a promise that resolves when Reken has started and has made the first update of the page. It resolves at the same moment the `rekenready` event is fired.
+
+```html
+<script type="module">
+ import reken from './src/reken.mjs'
+ await reken.ready
+ console.log('Reken is running')
+</script>
+```
 
 By understanding and using the `reken` object and the startup events `rekenready` and `rekeninitialized`, you gain more control over the behavior of Reken in your web application. The ability to manually trigger updates can be valuable when you need precise control over when and how your UI responds to changes and events.
 

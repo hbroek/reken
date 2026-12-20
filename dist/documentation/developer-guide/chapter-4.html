@@ -1297,6 +1297,28 @@ let counter = 0;
 <p><strong>Example:</strong></p>
 <div class="highlight highlight-text-html-basic"><pre><span class="pl-kos">&lt;</span><span class="pl-ent">button</span> <span class="pl-c1">data-action</span>="<span class="pl-s">console.log(e);e.preventDefault();</span>"<span class="pl-kos">&gt;</span>Log Event Object<span class="pl-kos">&lt;/</span><span class="pl-ent">button</span><span class="pl-kos">&gt;</span></pre></div>
 <p>After the button is clicked, the native click event is logged on the console. The default click behavior is prevented with the <code>preventDefault</code> call.</p>
+<div class="markdown-heading"><h3 class="heading-element">Using await in an event handler</h3><a id="user-content-using-await-in-an-event-handler" class="anchor" aria-label="Permalink: Using await in an event handler" href="#using-await-in-an-event-handler"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p>When the code contains <code>await</code>, Reken runs it as an async handler. The state that was set before the first <code>await</code> is shown right away, and the page is updated again when the handler has finished.</p>
+<p><strong>Example:</strong></p>
+<div class="highlight highlight-text-html-basic"><pre><span class="pl-kos">&lt;</span><span class="pl-ent">button</span> <span class="pl-c1">data-action</span>="<span class="pl-s">saving=true; status='Saving...'; await save(); status='Saved'; saving=false</span>"<span class="pl-kos">&gt;</span>Save<span class="pl-kos">&lt;/</span><span class="pl-ent">button</span><span class="pl-kos">&gt;</span>
+<span class="pl-kos">&lt;</span><span class="pl-ent">output</span> <span class="pl-c1">data-text</span>="<span class="pl-s">${status}</span>"<span class="pl-kos">&gt;</span><span class="pl-kos">&lt;/</span><span class="pl-ent">output</span><span class="pl-kos">&gt;</span></pre></div>
+<div class="highlight highlight-source-js"><pre><span class="pl-c1">&lt;</span><span class="pl-s1">script</span><span class="pl-c1">&gt;</span>
+let status = 'Ready'
+let saving = false
+
+async function save() <span class="pl-kos">{</span>
+ <span class="pl-k">await</span> <span class="pl-k">new</span> <span class="pl-v">Promise</span><span class="pl-kos">(</span><span class="pl-s1">resolve</span> <span class="pl-c1">=&gt;</span> <span class="pl-en">setTimeout</span><span class="pl-kos">(</span><span class="pl-s1">resolve</span><span class="pl-kos">,</span> <span class="pl-c1">1500</span><span class="pl-kos">)</span><span class="pl-kos">)</span>
+<span class="pl-kos">}</span>
+<span class="pl-kos">&lt;/</span><span class="pl-s1">script</span><span class="pl-c1">&gt;</span></pre></div>
+<p>The output shows <code>Saving...</code> immediately and <code>Saved</code> after 1.5 seconds. You do not need <code>reken.force_calculate()</code>.</p>
+<p>While an async handler is waiting, Reken also redraws the page whenever the browser is about to paint, at most every 50 milliseconds. Variables that an async function changes between its own <code>await</code> calls are therefore visible as they change, for example to show the progress of a loop or text that streams in. When the last waiting handler has finished, the redrawing stops. A hidden browser tab does not paint, so it is not redrawn.</p>
+<p>A few things to know:</p>
+<ul>
+<li>The same applies to <code>data-on-*</code>, <code>data-timer</code> and <code>data-interval</code>. Code with <code>await</code> in a <code>data-interval</code> starts a new run on every tick, also when the previous run has not finished.</li>
+<li>If an awaited promise is rejected, Reken logs the error with <code>console.error</code>, keeps the state that was set before the <code>await</code>, and the page keeps working. The code after the failed <code>await</code> does not run.</li>
+<li>Only code that contains <code>await</code> gets this behavior. An action such as <code>data-action="load()"</code> that starts an async function without awaiting it is updated once, when the click is handled. Write <code>await load()</code> to follow it until it is done.</li>
+<li>In a component, an async handler works with its own copy of the component state. It saves that state at the first <code>await</code> and when it finishes. If something else changes the same component variable while the handler is waiting, the handler's value replaces it at the end.</li>
+</ul>
 <div class="markdown-heading"><h2 class="heading-element">4.10 data-on-</h2><a id="user-content-410-data-on-" class="anchor" aria-label="Permalink: 4.10 data-on-" href="#410-data-on-"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p><strong>Syntax:</strong></p>
 <p><strong><code>data-on-[event]</code>="[code to execute]"</strong></p>
@@ -1746,6 +1768,36 @@ let buttonRef;
 <span class="pl-kos">&lt;/</span><span class="pl-ent">body</span><span class="pl-kos">&gt;</span></pre></div>
 <p>In this example, the <code>data-ref</code> attribute is specified with the <code>buttonRef</code> variable. When the user clicks the button, it logs the reference to the HTML button in the console.</p>
 <p>In this chapter, we've provided a comprehensive reference for Reken's attributes, explaining their functions and how to use them effectively in your web development projects. These attributes offer a wide range of functionality for creating dynamic and interactive web pages. Understanding when and how to use them is key to harnessing Reken's full potential.</p>
+<div class="markdown-heading"><h2 class="heading-element">4.22 data-import</h2><a id="user-content-422-data-import" class="anchor" aria-label="Permalink: 4.22 data-import" href="#422-data-import"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
+<p><strong>Syntax:</strong></p>
+<p><strong><code>data-import</code>="[name]:[module path] [name]:[module path] ..."</strong></p>
+<p>The <code>data-import</code> attribute goes on the <code>html</code> element. It loads JavaScript modules before Reken starts and makes each module available to your page under the name you give it. Use it to work with ES modules and libraries from a CDN without writing a module script yourself.</p>
+<p><strong>Example:</strong></p>
+<div class="highlight highlight-text-html-basic"><pre><span class="pl-kos">&lt;</span><span class="pl-ent">html</span> <span class="pl-c1">data-import</span>="<span class="pl-s">counter:./counter.mjs</span>"<span class="pl-kos">&gt;</span>
+ <span class="pl-kos">&lt;</span><span class="pl-ent">body</span><span class="pl-kos">&gt;</span>
+  <span class="pl-kos">&lt;</span><span class="pl-ent">h2</span> <span class="pl-c1">data-text</span>="<span class="pl-s">Count: ${counter.count}</span>"<span class="pl-kos">&gt;</span><span class="pl-kos">&lt;/</span><span class="pl-ent">h2</span><span class="pl-kos">&gt;</span>
+  <span class="pl-kos">&lt;</span><span class="pl-ent">button</span> <span class="pl-c1">data-action</span>="<span class="pl-s">counter.increment()</span>"<span class="pl-kos">&gt;</span>+<span class="pl-kos">&lt;/</span><span class="pl-ent">button</span><span class="pl-kos">&gt;</span>
+ <span class="pl-kos">&lt;/</span><span class="pl-ent">body</span><span class="pl-kos">&gt;</span>
+ <span class="pl-kos">&lt;</span><span class="pl-ent">script</span> <span class="pl-c1">src</span>="<span class="pl-s">../src/reken.js</span>"<span class="pl-kos">&gt;</span><span class="pl-kos">&lt;/</span><span class="pl-ent">script</span><span class="pl-kos">&gt;</span>
+<span class="pl-kos">&lt;/</span><span class="pl-ent">html</span><span class="pl-kos">&gt;</span></pre></div>
+<div class="highlight highlight-source-js"><pre><span class="pl-c">// counter.mjs</span>
+<span class="pl-k">export</span> <span class="pl-k">let</span> <span class="pl-s1">count</span> <span class="pl-c1">=</span> <span class="pl-c1">0</span>
+<span class="pl-k">export</span> <span class="pl-k">function</span> <span class="pl-en">increment</span><span class="pl-kos">(</span><span class="pl-kos">)</span> <span class="pl-kos">{</span> <span class="pl-s1">count</span><span class="pl-c1">++</span> <span class="pl-kos">}</span></pre></div>
+<p>Reken loads <code>counter.mjs</code>, publishes it as <code>counter</code>, and starts. In the page, <code>counter.count</code> is the live value of the module's <code>count</code>, and the button calls the module's function. After every call to a function of the module, the page is updated. When the function is async, the page is also updated after the returned promise has finished.</p>
+<p>Separate several modules with a space. A module from a CDN works the same way:</p>
+<div class="highlight highlight-text-html-basic"><pre><span class="pl-kos">&lt;</span><span class="pl-ent">html</span> <span class="pl-c1">data-import</span>="<span class="pl-s">snarkdown:https://cdn.jsdelivr.net/npm/snarkdown@2.0.0/dist/snarkdown.modern.js</span>"<span class="pl-kos">&gt;</span></pre></div>
+<div class="highlight highlight-text-html-basic"><pre><span class="pl-kos">&lt;</span><span class="pl-ent">div</span> <span class="pl-c1">data-html</span>="<span class="pl-s">${snarkdown.default('**bold**')}</span>"<span class="pl-kos">&gt;</span><span class="pl-kos">&lt;/</span><span class="pl-ent">div</span><span class="pl-kos">&gt;</span></pre></div>
+<p>Things to know:</p>
+<ul>
+<li>A relative path is resolved against the page.</li>
+<li>The default export of a module is <code>name.default</code>.</li>
+<li>A module is read-only for the page. Change its state by calling its functions. An assignment such as <code>counter.count = 5</code> does not change the module, and it throws a <code>TypeError</code> in strict code, which includes the code in your <code>data-action</code> and <code>data-on-*</code> attributes.</li>
+<li>Exported classes work with <code>new</code>, <code>instanceof</code> and static methods.</li>
+<li>Only the top-level exported functions update the page when they are called. A function nested in an exported object, a timer inside the module, or any other change the module makes on its own does not update the page by itself. Call a function of the module from the page, or put the update in an <code>await</code> handler.</li>
+<li>If the name is not a valid variable name, or the name is already in use as a global, Reken logs a warning with <code>console.warn</code> and skips that entry.</li>
+<li>If a module cannot be loaded, Reken logs the error with <code>console.error</code> and still starts. The name of that module is then not defined in the page.</li>
+<li>A plain <code>&lt;script&gt;</code> in the page runs while the page is parsed, before the modules are loaded, so it cannot use them. Use <code>data-var</code> to set up values that need a module, for example <code>data-var="let data = d3.ticks(-2, 2, 200)"</code>.</li>
+</ul>
 
 </article>
 </body>
