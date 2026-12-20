@@ -62,6 +62,19 @@ table thead th {
     color: #0b1b33;
 }
 
+/* The browser default for dialog is white with black text, so follow the theme */
+dialog {
+    background: var(--color-bg);
+    color: var(--color-text);
+    border: none;
+    padding: 0;
+    border-radius: var(--border-radius);
+}
+
+dialog::backdrop {
+    background: #0b1b3399;
+}
+
 footer,
 header,
 main {
