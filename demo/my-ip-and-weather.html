@@ -10,7 +10,16 @@
 
     <script>
         let address = null;
-        weather = [];
+        forecast = null;
+        // Open-Meteo returns columns (one array per measurement), the page wants one row per hour
+        function toRows(f) {
+            if (!f || !f.hourly) { return []; }
+            const h = f.hourly;
+            return h.time.map((t, i) => ({
+                time: t, temp: h.temperature_2m[i], precipitation: h.precipitation[i],
+                cloud: h.cloud_cover[i], windSpeed: h.wind_speed_10m[i], windDirection: h.wind_direction_10m[i]
+            })).filter((row, i) => i % 3 === 0);
+        }
         function formatDate(date) {
             var hours = date.getHours();
             var minutes = date.getMinutes();
@@ -44,7 +53,7 @@
         <source-code sourceurl="document.location.href"></source-code>
     </header>
     <main>
-        <section  data-rest="address:https://ipwho.is/">
+        <section  data-rest="address:https://get.geojs.io/v1/ip/geo.json">
             <header>
                 <h1 data-if="address">Location based on my IP</h1>
                 <h1 data-if="!address">Fetching IP and Location...</h1>
@@ -60,21 +69,20 @@
             </div>
         </section>
 
-        <section data-if="address" >
+        <section data-if="address"
+            data-rest="forecast:https://api.open-meteo.com/v1/forecast?latitude=${address.latitude}&longitude=${address.longitude}&hourly=temperature_2m,precipitation,cloud_cover,wind_speed_10m,wind_direction_10m&forecast_days=3&timezone=auto&temperature_unit=fahrenheit&wind_speed_unit=mph">
             <header>
-                <h1 data-if="weather.length">Forecast</h1>
-                <h1 data-if="!weather.length">Fetching forecast...</h1>
+                <h1 data-if="toRows(forecast).length">Forecast</h1>
+                <h1 data-if="!toRows(forecast).length">Fetching forecast...</h1>
             </header>
-            <div data-for="time:weather"
-                data-rest="weather:dataseries:https://www.7timer.info/bin/astro.php?lon=${address.longitude}&lat=${address.latitude}&ac=0&unit=metric&output=json&tzshift=0">
+            <div data-for="time:toRows(forecast)">
                 <aside>
-                    <h3 data-text="${formatDate(new Date(new Date().getTime() + (time.item.timepoint*60*60*1000)))}">
-                    </h3>
-                    <p data-text="Temperature: ${(time.item.temp2m * 1.8 + 32).toFixed(0)}"></p>
-                    <p data-text="Percipitation: ${time.item.prec_type}"></p>
+                    <h3 data-text="${formatDate(new Date(time.item.time))}"></h3>
+                    <p data-text="Temperature: ${time.item.temp.toFixed(0)}"></p>
+                    <p data-text="Percipitation: ${time.item.precipitation > 0 ? 'rain' : 'none'}"></p>
                     <p style="font-size:200%"
-                        data-text="Cloud coverage: ${coverageEmoji(time.item.cloudcover, time.item.prec_type)}"></p>
-                    <p data-text="Wind: ${time.item.wind10m.direction} / ${time.item.wind10m.speed}"></p>
+                        data-text="Cloud coverage: ${coverageEmoji(time.item.cloud / 10, time.item.precipitation > 0 ? 'rain' : 'none')}"></p>
+                    <p data-text="Wind: ${time.item.windDirection}° / ${time.item.windSpeed}"></p>
                 </aside>
             </div>
         </section>
