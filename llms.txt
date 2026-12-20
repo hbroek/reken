@@ -1,0 +1,39 @@
+# Reken
+
+> Reken is a dependency-free JavaScript library (MIT license) for building dynamic, data-driven web pages with an "HTML first" approach. You add `data-*` attributes (`data-text`, `data-for`, `data-if`, `data-value`, `data-action`, `data-rest`, `data-route`, `data-component`, `data-import` and more) to ordinary HTML elements and Reken keeps the page in sync with your JavaScript variables. There is no build step, no virtual DOM, no JSX and no setState: you assign to a variable and the page updates. Load it with one script tag at the end of the page.
+
+Things worth knowing before writing Reken code:
+
+- State is plain variables (`let count = 0;` in a classic script, or `data-var="count=0"`). Change it by assigning, for example `<button data-action="count++">`.
+- Templates use `${expression}`: `<p data-text="Hello, ${name}!"></p>`.
+- `data-for` goes on the parent element; its children are repeated: `<ul data-for="x:list"><li data-text="${x.item}"></li></ul>`.
+- Load Reken last: `<script src="https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js"></script>`.
+- `await` works inside event handlers, and ES modules or CDN libraries load with `data-import` on the `html` element. `reken.force_calculate()` is rarely needed.
+
+## Start here
+
+- [Compressed handbook for LLMs](https://raw.githubusercontent.com/hbroek/reken/main/llms-full.txt): one self-contained file covering every attribute, the JavaScript API, components, routing, REST, async and modules, with a list of common mistakes. Read this first.
+- [Cheat sheet](https://raw.githubusercontent.com/hbroek/reken/main/documentation/cheatsheet.md): one page of syntax and examples.
+
+## Documentation
+
+- [README](https://github.com/hbroek/reken/blob/main/README.md): overview, installation and the attribute list.
+- [Developer handbook, table of contents](https://github.com/hbroek/reken/blob/main/documentation/developer-guide/toc.md): 14 chapters. The attribute reference is chapter 4 and the JavaScript API is chapter 6.
+- [Attribute reference (chapter 4)](https://raw.githubusercontent.com/hbroek/reken/main/documentation/developer-guide/chapter-4.md): every `data-*` attribute with examples.
+- [JavaScript API (chapter 6)](https://raw.githubusercontent.com/hbroek/reken/main/documentation/developer-guide/chapter-6.md): `reken.version`, `force_calculate`, `hold`, `start`, `ready` and the startup events.
+
+## Examples
+
+- [Demos and REPL](https://www.reken.dev): small live pages, one per feature.
+- [Demo sources](https://github.com/hbroek/reken/tree/main/demo): one HTML file per feature (counter, todo, tic-tac-toe, REST, routing, components, timers, await).
+- [Integrations](https://github.com/hbroek/reken/tree/main/integrations): Reken with Tailwind, d3, a REST service worker, a local LLM and ES modules.
+
+## Source
+
+- [Repository](https://github.com/hbroek/reken): `src/reken.js` is the whole library, `test/test-reken.html` is the test suite.
+
+## Optional
+
+- [Vision](https://github.com/hbroek/reken/blob/main/VISION.md): goals and design principles.
+- [Contributing](https://github.com/hbroek/reken/blob/main/CONTRIBUTING.md)
+- [Blog posts about Reken](https://blog.henryvandenbroek.com/tag/reken/)

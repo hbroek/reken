@@ -1,0 +1,366 @@
+# Reken, compressed handbook for LLMs (v0.12.0.0)
+
+Reken is a dependency-free JavaScript library (MIT license) for building dynamic web pages from plain HTML, CSS and a little JavaScript. You add `data-*` attributes to normal HTML elements. Reken keeps the page in sync with your variables. There is no build step, no virtual DOM, no JSX and no component framework to learn. Reken works on the live DOM and only touches nodes whose value changed. Works in modern browsers (ES6+, no IE). Author: Henry van den Broek. Source: https://github.com/hbroek/reken . Website, demos and REPL: https://www.reken.dev
+
+This file is a condensed version of the Reken Developer Handbook. The full text is in `documentation/developer-guide/` in the repository.
+
+## How to write Reken code (read this first)
+
+1. Reken is HTML first. Put `data-*` attributes on ordinary elements. Do not generate `createElement` code, do not use `innerHTML` templating and do not write a render function.
+2. Declare state as plain variables, in a classic `<script>` (`let count = 0;`) or in HTML with `data-var="count=0"`. Change state by assigning to the variable in an attribute (`data-action="count++"`). Reken notices and redraws. There is no `setState`.
+3. Load Reken last: put `<script src="...reken.min.js"></script>` after the markup and after your own scripts.
+4. Reken calls `new Function` on your attribute code, so a strict Content-Security-Policy that forbids `unsafe-eval` blocks it.
+5. Do not call `reken.force_calculate()` in normal code. It is only for changes Reken cannot see (see "Limits").
+6. Your own scripts should be classic scripts (not `type="module"`) so the variables are visible to Reken. For ES modules use `data-import` (below).
+
+Minimal page:
+
+```html
+<!DOCTYPE html>
+<html>
+<body>
+  <input data-value="name">
+  <p data-text="Hello, ${name}!"></p>
+  <button data-action="name=''">Clear</button>
+  <script>
+    let name = 'World';
+  </script>
+</body>
+<script src="https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js"></script>
+</html>
+```
+
+## Installing
+
+- CDN (latest): `https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js`. A specific version can be pinned with `@0.12.0.0` (version tags are `v0.12.0.0` style).
+- Or download `dist/reken.min.js` from the repository and serve it yourself.
+- Optional stylesheet used by the demos: `assets/reken.css` (a thin layer on top of mvp.css).
+- `reken.version` holds the version string.
+
+## Expressions and templates
+
+`data-text`, `data-html`, `data-style` and `data-attr-*` take a template string: plain text mixed with `${expression}`. Any JavaScript expression can be used: `${price * qty}`, `${items.length}`, `${ok ? 'yes' : 'no'}`, `${format(date)}`. Functions you define in a classic `<script>` can be called.
+
+Attribute code that runs on events (`data-action`, `data-on-*`, `data-timer`, `data-interval`) is a JavaScript statement list, not a template. Separate statements with `;`.
+
+## Variables
+
+```html
+<div data-var="count=0; user='Ann'"></div>      <!-- in HTML, separate with ; -->
+<script> let fruits = ['apple', 'pear']; </script>   <!-- or in a script -->
+```
+
+Do not put a `;` inside a `data-var` value. `data-var` also accepts a `let` form, for example `data-var="let data = d3.ticks(-2, 2, 200)"`. It is evaluated once, when Reken starts, not on every update.
+
+## Display attributes
+
+| Attribute | Does | Example |
+|---|---|---|
+| `data-text` | Sets the text content | `<p data-text="Total: ${price * qty}"></p>` |
+| `data-html` | Sets the inner HTML | `<div data-html="<em>${title}</em>"></div>` |
+| `data-style` | Sets the `style` attribute | `<div data-style="width:${width}px"></div>` |
+| `data-attr-NAME` | Sets attribute NAME | `<img data-attr-src="img/${file}">` |
+| `data-class` | Adds a class while its condition is true | `<li data-class="done:isDone;late:days>7"></li>` |
+
+- Boolean attributes take an expression: `<button data-attr-disabled="qty==0">`.
+- Separate `data-class` pairs with `;` and no space. `data-class="busy"` means `data-class="busy:busy"`.
+- Reken attributes inside `data-html` output are ignored. Never put untrusted text in `data-html` (it is not sanitised). If you render Markdown or other HTML from outside, sanitise it first, for example with DOMPurify.
+
+## Conditions
+
+```html
+<p data-if="count > 0">You have messages</p>
+<div data-if="fadein:isOpen" class="panel">...</div>   <!-- adds class "fadein", does not hide -->
+```
+
+When `data-if` is false the element is hidden and everything inside it stops updating (this also saves work). With the `class:expression` form nothing is hidden; only the class is toggled.
+
+## Loops: data-for
+
+Put `data-for` on the PARENT. Its children are repeated.
+
+```html
+<ul data-for="fruit:fruits">
+  <li data-text="${fruit.index}: ${fruit.item}"></li>
+</ul>
+```
+
+| Form | Repeats the children |
+|---|---|
+| `data-for="n:5"` | 5 times |
+| `data-for="x:list"` | once per item (any iterable) |
+| `data-for="x:list:3"` | for the first 3 items |
+| `data-for="x:list:start:end"` | from `start` up to, not including, `end` |
+
+The loop variable has `index` (0-based position in the loop), `item` (the element), `length`, `itemIndex` (position in the full list) and `itemLength` (size of the full list). Loops can be nested. The list part can be an expression, e.g. `data-for="p:people.filter(x => x.age > 18)"`.
+
+```html
+<section data-for="movie:movies">
+  <div>
+    <h1 data-text="${movie.item.name}"></h1>
+    <div data-for="star:movie.item.rating"><span>*</span></div>
+  </div>
+</section>
+```
+
+## Form input: data-value
+
+`data-value="variable"` binds a control and a variable in both directions. `data-value="qty=1"` creates the variable with that start value when it does not exist.
+
+| Control | Value | Updates on |
+|---|---|---|
+| text, date, color, ... | string | change |
+| number | number | change |
+| range | number | input |
+| textarea | string | input |
+| checkbox | boolean | change |
+| checkboxes sharing a `name` | array of values (start with `[]`) | change |
+| radios sharing a `name` | string | change |
+| select | string | change |
+| `select multiple` | array | change |
+| file | `File`, with parsed JSON in `.data` | change |
+
+```html
+<input type="number" data-value="qty=1">
+<input type="file" data-value="upload:parseCsv">   <!-- parseCsv(text, file) returns the data -->
+```
+
+## Events
+
+```html
+<button data-action="count++">Add</button>                  <!-- click -->
+<button data-action="isReady:send()">Send</button>          <!-- runs only while isReady is true -->
+<div data-on-mousemove="x=e.clientX; y=e.clientY"></div>    <!-- any DOM event; e is the event -->
+<body data-on-rekenready="console.log('ready')"></body>
+```
+
+`data-action` is `click`. `data-on-EVENT` handles any other DOM event (`data-on-keyup`, `data-on-submit`, `data-on-input`, ...). `e` is the native event, so `e.preventDefault()` works. Because `:` separates a condition from the code, code that itself contains `:` (a ternary) needs an explicit condition: `data-action="true:size = big ? 20 : 10"`.
+
+### async handlers: await
+
+If the handler code contains `await`, Reken runs it as an async handler. State set before the first `await` is shown immediately and the page is updated again when the handler is done. No `force_calculate()` needed.
+
+```html
+<button data-action="saving=true; status='Saving...'; await save(); status='Saved'; saving=false">Save</button>
+<output data-text="${status}"></output>
+<script>
+  let status = 'Ready', saving = false;
+  async function save() { await new Promise(r => setTimeout(r, 1500)); }
+</script>
+```
+
+While an async handler waits, Reken also redraws on animation frames (at most every 50 ms), so values an async function sets between its own `await`s are shown as they change (progress bars, streaming text). The redrawing stops when the last waiting handler has finished. A hidden tab is not redrawn. A rejected promise is logged with `console.error`; state set before the `await` is kept. Only code that contains `await` is followed: `data-action="load()"` without `await` redraws once, when the click is handled. Same for `data-on-*`, `data-timer` and `data-interval`.
+
+## Timers
+
+```html
+<div data-timer="2000:isOpen:isOpen=false"></div>        <!-- once, 2 s after isOpen becomes true -->
+<div data-interval="1000:isRunning:seconds++"></div>      <!-- every second while isRunning -->
+```
+
+Format: `milliseconds:condition:code`. When the condition becomes false the timer is cancelled. An empty condition means always.
+
+## Recalculation hooks
+
+```html
+<input data-ref="let searchBox">                  <!-- searchBox is this element -->
+<script data-calc>total = price * qty</script>    <!-- runs on every update, after the variables exist -->
+<input data-calc="if (ready) elem.focus()">       <!-- elem is this element -->
+```
+
+`data-calc` on a `<script>` is the place for derived values. On an element it runs code each update with `elem` set to that element.
+
+## REST
+
+```html
+<div data-rest="user:/json/user/${userId}.json"></div>      <!-- variable:url -->
+<div data-rest="address:address:/api/person.json"></div>    <!-- variable:path.in.json:url -->
+<div data-rest="rows=[]:data:/api/list"></div>              <!-- initial value for the variable -->
+```
+
+The URL is a template. When the URL changes, a new request is made. The element gets the class `reken-rest-busy`, `reken-rest-done` or `reken-rest-error` (use them for spinners and error messages). Requests are GET by default and the body is parsed as JSON.
+
+```html
+<div data-rest="result:/api/orders" data-rest-options="orderOptions"></div>
+<button data-action="orderOptions.body=JSON.stringify(order); orderOptions.fetch=true">Order</button>
+<script>
+  let order = { item: 'book' };
+  let result = {};
+  let orderOptions = { method: 'POST', fetch: false };
+</script>
+```
+
+| Option | Purpose |
+|---|---|
+| any `fetch()` option | `method`, `headers`, `body`, ... |
+| `fetch` | When present, the request is made only while it is `true`. URL changes no longer trigger it. |
+| `callback(options, json)` | Runs when the request finishes |
+| `transformer(text, options)` | Parses a response that is not JSON |
+| `reviver(name, value)` | Converts properties, such as date strings |
+
+After a request read `options.reken_rest_status`, `options.response`, `options.errorMessage` and `options.errorBody`. The target server must allow the browser's request (CORS).
+
+## Routing (hash based)
+
+```html
+<nav><a href="#/">Home</a> <a href="#/orders/42">Order 42</a></nav>
+
+<main data-route="">Home</main>
+<main data-route="orders">
+  <section data-route="#orderId">             <!-- #name captures that part of the path -->
+    <p data-text="Order ${orderId}"></p>
+  </section>
+</main>
+<main data-route="active:about">About</main>  <!-- adds class "active", does not hide -->
+```
+
+Non-matching routes are hidden and stop updating, like a false `data-if`.
+
+## Components
+
+```html
+<user-card name="Ann"><em>Admin</em></user-card>
+
+<template data-component="user-card" data-arg-name="Guest">
+  <div>
+    <h3 data-text="${name}"></h3>
+    <slot></slot>
+  </div>
+  <style> :host { border: 1px solid #ccc; } </style>
+  <script> let open = false; </script>          <!-- each instance gets its own state -->
+</template>
+```
+
+- A component is a `<template data-component="tag-name">`. Use it as `<tag-name>` or `<div data-component="tag-name">`. The template needs exactly one root element (plus optional `<style>` and `<script>`). If the root is itself a component, wrap it in a plain element.
+- `data-arg-NAME` on the template declares an input and gives it a default. The caller passes a value with an attribute of the same name (or `data-arg-NAME`). The value is read-only template text: a literal (`color="blue"`) or a template with `${}` (`color="rgb(${r},${g},${b})"`). Without a value the default is used.
+- `data-bind-NAME` on the template makes the argument two-way: the caller passes the NAME of its variable (`pickedcolor="color"`) and assignments in the component write back to it. Use lowercase and underscores in bind names (`data-bind-my_color`, not `data-bind-myColor`).
+- Slots: `<slot></slot>` and named slots `<slot name="title">` filled by `slot="title"` on the content.
+- `<style>` inside a component is scoped with `:host`.
+- A `<script>` inside a template can declare variables and functions private to each instance. Use `async function` in components when needed. `<script data-calc>` works there as well.
+
+```html
+<div data-var="color='red'"></div>
+<color-button pickedcolor="color"></color-button>
+<template data-component="color-button" data-bind-pickedcolor>
+  <button data-action="pickedcolor='green'">Green</button>
+</template>
+```
+
+### Includes
+
+```html
+<div data-include="components.html"></div>
+```
+
+Loads HTML from another file into the page. Use it to share component libraries between pages.
+
+## ES modules and CDN libraries: data-import
+
+`data-import` goes on the `<html>` element. It loads modules before Reken starts and publishes each one as a global under the name you choose.
+
+```html
+<html data-import="counter:./counter.mjs snarkdown:https://cdn.jsdelivr.net/npm/snarkdown@2.0.0/dist/snarkdown.modern.js">
+ <body>
+  <h2 data-text="Count: ${counter.count}"></h2>
+  <button data-action="counter.increment()">+</button>
+  <div data-html="${snarkdown.default('**bold**')}"></div>
+ </body>
+ <script src="reken.js"></script>
+</html>
+```
+
+```js
+// counter.mjs
+export let count = 0
+export function increment() { count++ }
+```
+
+- Format: `name:path name2:path2`, separated by spaces. Relative paths resolve against the page.
+- `name.count` is the live value of the module's export. The default export is `name.default`. Exported classes work with `new`.
+- After calling an exported function, the page is updated; for an async function, again when its promise settles.
+- Modules are read-only for the page. Assigning to a module property throws a `TypeError` in strict code (attribute code is strict). Change state by calling functions.
+- Only top-level exported functions trigger an update. Changes a module makes on its own (its timers, WebSockets, nested object methods) do not; call an exported function or use an `await` handler.
+- An invalid or clashing name gives a `console.warn` and is skipped. A failed import gives a `console.error` and Reken still starts.
+- A plain `<script>` runs before imports finish, so use `data-var` for values that need a module: `data-var="let data = d3.ticks(-2, 2, 200)"`.
+- To use Reken from your own module script: `import reken from './reken.mjs'` (the release build contains `dist/reken.mjs`).
+
+## Controlling startup (JavaScript API)
+
+| Member | Does |
+|---|---|
+| `reken.version` | Version string |
+| `reken.force_calculate()` | Updates the page now. Needed only after changes Reken cannot see. (`reken.forceCalculate()` is deprecated.) |
+| `reken.hold(promise)` | Reken waits until the promise has settled before it starts. Several holds are allowed. A rejected promise is logged and Reken starts anyway. Calling it after startup warns and does nothing. |
+| `reken.hold()` / `reken.start()` | Hold without a promise, release later with `start()` |
+| `reken.ready` | Promise that resolves when Reken has started and drawn the first time |
+
+Events on `document.body`: `rekeninitialized` and `rekenready`.
+
+When a module script that calls `reken.hold` comes after the Reken script, mark the page `<html data-reken-hold>`, otherwise Reken may start first. If a module script is already in the document before Reken loads, Reken waits for the page to finish loading on its own.
+
+```html
+<script type="module">
+  import reken from './reken.mjs'
+  reken.hold(load())
+  async function load() { globalThis.settings = await (await fetch('settings.json')).json() }
+</script>
+```
+
+## Limits and when to call force_calculate()
+
+Reken redraws after its own events, timers, REST calls, `await` handlers and exported module functions. It cannot see: a `setTimeout`/`setInterval`/WebSocket callback you wrote in your own script, a promise you started without `await` in an attribute, or changes a module makes by itself. After such a change call `reken.force_calculate()`.
+
+Other limits:
+- Other libraries must not change DOM elements (or descendants) that carry Reken attributes.
+- Hidden (`data-if`/`data-route` false) branches do not update.
+- A component handler with `await` writes back its own copy of the component state at the first `await` and at the end; concurrent changes to the same component variable can be overwritten.
+- `data-interval` with `await` starts a new run on every tick, even if the previous run is still waiting.
+
+## Common mistakes
+
+| Mistake | Fix |
+|---|---|
+| Reken script placed before the markup or the variables | Load Reken last |
+| `data-for` placed on the repeated item | Put it on the parent; the children repeat |
+| `data-class="a:x; b:y"` throws `InvalidCharacterError` | Remove the space after `;` |
+| `:` in event code read as a condition | Prefix `true:` |
+| `data-bind-myColor` does not work | `data-bind-my_color` |
+| Several root elements in a component template | Wrap them in one element |
+| Variable declared with `const` and then assigned | Use `let` |
+| Untrusted text in `data-html` | Use `data-text`, or sanitise first |
+| Page not updated after your own async code | Use `await` in the attribute, or call `reken.force_calculate()` |
+| Module script variable not visible to attributes | Use a classic script, `data-var` or `data-import` |
+| Expecting a reactive store or `setState` | Just assign to the variable |
+
+## Complete example
+
+```html
+<!DOCTYPE html>
+<html>
+<body>
+  <h1 data-text="Todo (${todos.filter(t => !t.done).length} open)"></h1>
+  <input data-value="newTodo" data-on-keyup="if (e.key === 'Enter') { todos.push({text: newTodo, done: false}); newTodo = '' }">
+  <ul data-for="todo:todos">
+    <li data-class="done:todo.item.done">
+      <input type="checkbox" data-attr-checked="todo.item.done" data-on-change="todo.item.done = e.target.checked">
+      <span data-text="${todo.item.text}"></span>
+      <button data-action="todos.splice(todo.index, 1)">x</button>
+    </li>
+  </ul>
+  <p data-if="todos.length === 0">Nothing to do.</p>
+  <script>
+    let todos = [];
+    let newTodo = '';
+  </script>
+</body>
+<script src="https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js"></script>
+</html>
+```
+
+## Where to learn more
+
+- Repository, README and handbook source: https://github.com/hbroek/reken
+- Demos, REPL and website: https://www.reken.dev
+- Cheat sheet: `documentation/cheatsheet.md`
+- Handbook chapters: `documentation/developer-guide/chapter-1.md` to `chapter-14.md` (attribute reference is chapter 4, JavaScript API is chapter 6)
+- The `demo/` folder holds one small page per feature; `integrations/` shows Reken with Tailwind, d3, a REST service worker, a local LLM and ES modules.
