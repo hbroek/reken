@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>await in a component handler</title>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <template data-component="saver-comp">
+    <script>
+      let state = 'idle'
+      let saves = 0
+      const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+    </script>
+    <div>
+      <span class="state" data-text="${state}"></span>
+      <span class="saves" data-text="${saves}"></span>
+      <button class="save" data-action="state='saving'; await sleep(300); state='saved'; saves=saves+1">save</button>
+    </div>
+  </template>
+  <div id="comp" data-component="saver-comp"></div>
+  <script src="../../src/reken.js"></script>
+</body>
+</html>

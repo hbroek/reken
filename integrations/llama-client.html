@@ -132,7 +132,7 @@
         data-action="answer='';busy=true;fetchOptions.fetch=true;body.prompt=promptString;fetchOptions.body=JSON.stringify(body);">OK</button>
       <button type="button" data-if="busy" class="button-primary"
         data-action="abortController.abort();busy=false;">Cancel</button>
-      <button type="button" class="button-primary" data-action="answer='';tokenCount=0;getAsyncPrompt(promptString)">Async
+      <button type="button" class="button-primary" data-action="answer='';tokenCount=0;await getAsyncPrompt(promptString)">Async
         fetch</button>
       <button type="button" class="button-secondary" data-action="copyAnswer()">Copy</button>
     </nav>
@@ -190,12 +190,14 @@
     navigator.clipboard.writeText(answer);
   }
 
-  function getAsyncPrompt(prompt) {
+  async function getAsyncPrompt(prompt) {
     busy = true;
     timer = Date.now();
-    getAsyncStream(prompt).then(
-      console.log('done')
-    )
+    try {
+      await getAsyncStream(prompt)
+    } finally {
+      busy = false;
+    }
   }
 
   async function getAsyncStream(prompt) {
@@ -212,7 +214,12 @@
         "Accept": "application/json",
       },
     });
-    fetchStream(r.body);
+    const reader = r.body.getReader();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      processChunk(value);
+    }
 
     function processChunk(chunk) {
       let chunkString = new TextDecoder().decode(chunk);
@@ -228,30 +235,6 @@
         tokenCount += 1;
         }
       }
-    }
-
-    function fetchStream(stream) {
-      const reader = stream.getReader();
-      let charsReceived = 0;
-
-      // read() returns a promise that fulfills
-      // when a value has been received
-      reader.read().then(function processText({ done, value }) {
-        // Result objects contain two properties:
-        // done  - true if the stream has already given you all its data.
-        // value - some data. Always undefined when done is true.
-        if (done) {
-          busy = false;
-          reken.force_calculate();
-          return;
-        }
-
-        processChunk(value);
-        reken.force_calculate();
-
-        // Read some more, and call this function again
-        return reader.read().then(processText);
-      });
     }
   }
 </script>

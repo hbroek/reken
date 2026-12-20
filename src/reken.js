@@ -63,6 +63,37 @@ class $RekenBase {
         }
     }
 
+    // Handlers that contain await. While one is pending the page is redrawn, at most every 50 ms and only
+    // when the browser is about to paint, so variables an async function changes between awaits show up
+    // without the user asking for it. A hidden tab paints nothing, so it redraws nothing.
+    static pendingHandlers = 0
+    static pendingFrame = undefined
+    static trackHandler(promise, finish) {
+        $RekenBase.pendingHandlers++
+        if ($RekenBase.pendingFrame === undefined) {
+            let lastRedraw = performance.now()
+            const onFrame = (now) => {
+                if (now - lastRedraw >= 50) {
+                    lastRedraw = now
+                    document.body.parentElement.$class?.nextTick()
+                }
+                $RekenBase.pendingFrame = requestAnimationFrame(onFrame)
+            }
+            $RekenBase.pendingFrame = requestAnimationFrame(onFrame)
+        }
+        const done = () => {
+            if (--$RekenBase.pendingHandlers === 0) {
+                cancelAnimationFrame($RekenBase.pendingFrame)
+                $RekenBase.pendingFrame = undefined
+            }
+            finish()
+        }
+        promise.then(done, (error) => {
+            console.error('error', error)
+            done()
+        })
+    }
+
     // Run the controller for the first time and dispatch rekenready.
     // A ReferenceError while the page is still loading is most likely a global that a deferred or module
     // script has not defined yet; those run just before DOMContentLoaded, so try once more then.
@@ -1401,17 +1432,34 @@ class $RekenBase {
                 })
             }
 
-            //Add event handler code
-            output.push("    " + event.handlerCode)   
-
+            // A handler with await runs as an async closure. Its state is saved when the first await is reached
+            // and again when it settles, so the page can show the state set before the await.
+            const isAsyncHandler = /\bawait\b/.test(event.handlerCode)
+            const saveCode = []
             //Notify if value argument has changed
             for (let valueVar of bindKeys) {
-                output.push("    if ("+valueVar+"!==this."+valueVar+") $root.dispatchEvent(new CustomEvent('bind_"+valueVar+"', {detail:{'value':"+valueVar+"},bubbles: true}))");
+                saveCode.push("    if ("+valueVar+"!==this."+valueVar+") $root.dispatchEvent(new CustomEvent('bind_"+valueVar+"', {detail:{'value':"+valueVar+"},bubbles: true}))");
             }
-
             for (let _var of stateVars.filter((_v)=>_v!='$root'))
-                output.push(`    this.${_var} = ${_var}`)
-            
+                saveCode.push(`    this.${_var} = ${_var}`)
+
+            //Add event handler code
+            if (isAsyncHandler) {
+                output.push("    const $save = () => {")
+                output.push(...saveCode)
+                output.push("    }")
+                output.push("    const $handlerPromise = (async () => {")
+                output.push("    " + event.handlerCode)
+                output.push("    })()")
+                output.push("    $save()")
+                output.push("    this.nextTick()")
+                output.push("    $RekenBase.trackHandler($handlerPromise, () => { $save(); this.nextTick() })")
+                output.push("  }");
+                continue;
+            }
+            output.push("    " + event.handlerCode)   
+            output.push(...saveCode)
+
             if (!(event.deferredUpdate || event.eventType === 'timer'|| event.eventType === 'interval')) 
                 output.push("    this.nextTick()");
             output.push("  }");

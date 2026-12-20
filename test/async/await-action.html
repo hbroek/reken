@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>await in data-action</title>
+  <script>
+    window.logged = []
+    for (const channel of ["log", "error", "warn"]) {
+      const original = console[channel]
+      console[channel] = (...args) => {
+        window.logged.push({channel, text: args.map(String).join(" ")})
+        original.apply(console, args)
+      }
+    }
+  </script>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <span id="status" data-text="${status}"></span>
+  <span id="other" data-text="${other}"></span>
+  <span id="progress" data-text="${progress}"></span>
+  <button id="work" data-action="status='working'; await sleep(300); status='done'">work</button>
+  <button id="other-btn" data-action="other = 'changed'">other</button>
+  <button id="loop" data-action="progress = 0; await countTo(5)">loop</button>
+  <button id="fail" data-action="status='before'; await Promise.reject(new Error('boom')); status='after'">fail</button>
+  <button id="again" data-action="status='again'">again</button>
+  <script>
+    let status = 'idle'
+    let other = 'same'
+    let progress = 0
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+    // Changes a page variable between awaits, nothing here asks Reken to redraw
+    async function countTo(n) {
+      for (let i = 1; i <= n; i++) {
+        await sleep(120)
+        progress = i
+      }
+    }
+  </script>
+  <script src="../../src/reken.js"></script>
+</body>
+</html>

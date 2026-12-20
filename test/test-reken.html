@@ -4693,6 +4693,69 @@
           expect(entries[0].channel).to.equal('warn')
         })
       })
+
+      describe('await in event handlers', () => {
+        it('shows the state set before the await while the handler is still waiting', async () => {
+          const page = await loadFixture('await-action.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          page.doc.getElementById('work').click()
+          await wait(100)
+          expect(page.doc.getElementById('status')).to.have.text('working')
+        })
+        it('shows the final state once the awaited work has finished', async () => {
+          const page = await loadFixture('await-action.html')
+          page.doc.getElementById('work').click()
+          await wait(600)
+          expect(page.doc.getElementById('status')).to.have.text('done')
+        })
+        it('keeps the page responsive to other handlers while one is waiting', async () => {
+          const page = await loadFixture('await-action.html')
+          page.doc.getElementById('work').click()
+          await wait(60)
+          page.doc.getElementById('other-btn').click()
+          await wait(60)
+          expect(page.doc.getElementById('other')).to.have.text('changed')
+          expect(page.doc.getElementById('status')).to.have.text('working')
+        })
+        it('redraws while an async function changes variables between awaits, without force_calculate', async () => {
+          const page = await loadFixture('await-action.html')
+          page.doc.getElementById('loop').click()
+          const seen = new Set()
+          for (let i = 0; i < 20; i++) {
+            await wait(50)
+            seen.add(page.doc.getElementById('progress').textContent)
+          }
+          expect(seen.has('2') || seen.has('3'), 'saw a middle value ' + [...seen]).to.be.true
+          expect(page.doc.getElementById('progress')).to.have.text('5')
+        })
+        it('stops redrawing on its own when the handler has finished', async () => {
+          const page = await loadFixture('await-action.html')
+          page.doc.getElementById('work').click()
+          await wait(600)
+          expect(page.win.$RekenBase.pendingHandlers).to.equal(0)
+        })
+        it('logs a rejected await, keeps the state set before it, and keeps the page working', async () => {
+          const page = await loadFixture('await-action.html')
+          page.doc.getElementById('fail').click()
+          await wait(150)
+          expect(page.doc.getElementById('status')).to.have.text('before')
+          expect(page.win.logged.filter(entry => entry.channel === 'error' && entry.text.includes('boom')), 'logged').to.have.length(1)
+          expect(page.win.$RekenBase.pendingHandlers).to.equal(0)
+          page.doc.getElementById('again').click()
+          await wait(60)
+          expect(page.doc.getElementById('status')).to.have.text('again')
+        })
+        it('works in a component handler with its own state', async () => {
+          const page = await loadFixture('await-component.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          page.doc.querySelector('.save').click()
+          await wait(100)
+          expect(page.doc.querySelector('.state')).to.have.text('saving')
+          await wait(500)
+          expect(page.doc.querySelector('.state')).to.have.text('saved')
+          expect(page.doc.querySelector('.saves')).to.have.text('1')
+        })
+      })
     })
 
     // Run the mocha tests
