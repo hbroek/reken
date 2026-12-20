@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>await in data-timer and data-interval</title>
+  <script>
+    window.logged = []
+    for (const channel of ["log", "error", "warn"]) {
+      const original = console[channel]
+      console[channel] = (...args) => {
+        window.logged.push({channel, text: args.map(String).join(" ")})
+        original.apply(console, args)
+      }
+    }
+  </script>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <span id="status" data-text="${status}"></span>
+  <span id="started" data-text="${ticks}"></span>
+  <span id="finished" data-text="${ticksDone}"></span>
+  <span id="failed" data-text="${failed}"></span>
+  <i data-timer="100:status=='idle':status='working'; await sleep(300); status='done'"></i>
+  <i data-interval="150:true:ticks=ticks+1; await sleep(30); ticksDone=ticksDone+1"></i>
+  <i data-timer="50:!failed:failed=true; await Promise.reject(new Error('timer-boom'))"></i>
+  <script>
+    let status = 'idle'
+    let ticks = 0
+    let ticksDone = 0
+    let failed = false
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+  </script>
+  <script src="../../src/reken.js"></script>
+</body>
+</html>

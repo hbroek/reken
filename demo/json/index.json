@@ -3,6 +3,7 @@
     {"name": "array-and-buttons.html", "tags":["data-action","data-attr-", "data-on-", "data-value", "data-for", "data-if", "data-change", "data-calc", "data-ref", "data-var"]},
     {"name": "array-and-selections.html", "tags":["data-action","data-attr-", "data-value", "data-for", "data-var"]},
     {"name": "asteroids.html", "tags":["data-attr-", "data-on-", "data-value", "data-for", "data-if", "data-change", "data-calc", "data-rest"]},
+    {"name": "await-action.html", "tags":["data-action","data-if","data-text","data-attr-"]},
     {"name": "chart-css.html", "tags":["data-value","data-action","data-attr-","data-text","data-style"]},
     {"name": "component-bindable-attributes.html", "tags":["data-text","data-bind-","data-on-","data-style","data-include","data-text","data-if","data-rest","data-rest-options", "data-ref", "data-var"]},
     {"name": "components.html", "tags":["data-rest","data-if","data-for","data-include","data-component","data-arg-","data-text", "data-var"]},

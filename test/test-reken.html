@@ -4745,6 +4745,29 @@
           await wait(60)
           expect(page.doc.getElementById('status')).to.have.text('again')
         })
+        it('shows the state set before the await in a data-timer handler, and the result after it', async () => {
+          const page = await loadFixture('await-timer.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          await wait(250)
+          expect(page.doc.getElementById('status')).to.have.text('working')
+          await wait(500)
+          expect(page.doc.getElementById('status')).to.have.text('done')
+        })
+        it('runs a data-interval handler with await on every tick', async () => {
+          const page = await loadFixture('await-timer.html')
+          await wait(800)
+          const started = Number(page.doc.getElementById('started').textContent)
+          const finished = Number(page.doc.getElementById('finished').textContent)
+          expect(started, 'ticks started').to.be.at.least(3)
+          expect(finished, 'ticks finished').to.be.at.least(started - 1)
+        })
+        it('logs a rejected await in a timer handler and keeps the page running', async () => {
+          const page = await loadFixture('await-timer.html')
+          await wait(400)
+          expect(page.doc.getElementById('failed')).to.have.text('true')
+          expect(page.win.logged.filter(entry => entry.channel === 'error' && entry.text.includes('timer-boom')), 'logged').to.have.length(1)
+          expect(page.doc.getElementById('status')).to.not.have.text('idle')
+        })
         it('works in a component handler with its own state', async () => {
           const page = await loadFixture('await-component.html')
           expect(page.ready, 'rekenready fired').to.be.true

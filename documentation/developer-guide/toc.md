@@ -15,6 +15,7 @@
    - Downloading Reken
    - Adding Reken to Your Project
    - Compatibility
+   - Using Reken as an ES module
    
 3. [Basics](chapter-3.html)
    - Understanding Reken Attributes
@@ -46,6 +47,7 @@
    - `data-bind-*`
    - `data-include`
    - `data-ref`
+   - `data-import`
 
 
 5. [Advanced Features](chapter-5.html)
@@ -62,6 +64,7 @@
    - `reken.forceCalculate()` (deprecated)
    - `rekenready` event
    - `rekeninitialized` event
+   - Controlling when Reken starts: `reken.hold`, `reken.start`, `reken.ready`
 
 7. [Examples and Use Cases](chapter-7.html)
    - Building Dynamic Web Pages

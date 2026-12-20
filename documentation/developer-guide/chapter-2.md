@@ -59,6 +59,21 @@ If you prefer to use a CDN, you can directly link to the Reken library. Here's h
 
 In this example, we're using the jsdelivr CDN to link to the latest version of Reken. You can also reference a specific Reken version. For example `https://cdn.jsdelivr.net/gh/hbroek/reken@v0.9.3/dist/reken.min.js` references Reken version 0.9.3.
 
+### 2.2.3 Using Reken as an ES Module
+
+If your page already uses JavaScript modules, you can import Reken from a module script instead of using a classic script tag:
+
+```html
+<script type="module">
+ import reken from './src/reken.mjs'
+ console.log(reken.version)
+</script>
+```
+
+`reken.mjs` loads `reken.js` and returns the `reken` object. Reken itself keeps running as a classic script that publishes itself on the global object, so the attributes in your page work the same way. The release build contains the same entry file, pointing at the minified library.
+
+A module script is deferred, so Reken starts after the page has been parsed. Reken waits for the page to finish loading before it starts when a module script is present. See section 6.7 for what to do when a module must be ready before Reken starts, and section 4.22 for loading modules with `data-import`.
+
 ## 2.3 Verifying the Installation
 
 To ensure that Reken has been successfully added to your project, you can perform a simple test. In your HTML document, add a `<script>` tag with the following code:

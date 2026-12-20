@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<!-- A handler that contains await shows the state it sets before the await straight away, and Reken keeps
+     redrawing while the handler waits. Page variables that an async function changes between awaits show up
+     without calling reken.force_calculate(). -->
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0' >
+    <link rel="stylesheet" href="https://unpkg.com/mvp.css">
+    <link rel="stylesheet" href="../assets/reken.css"/>
+    <title>Reken - await in handlers</title>
+    <style>
+        section.buttons {
+            display: flex;
+            justify-content: center;
+            gap: 0.5em;
+        }
+        section.stack {
+            flex-direction: column;
+            align-items: center;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Reken - await in handlers</h1>
+        <source-code sourceurl="document.location.href"></source-code>
+    </header>
+
+    <main>
+        <section>
+            <h2 data-text="${status}"></h2>
+        </section>
+        <section class="buttons">
+            <button data-if="!saving" type="button"
+                data-action="saving=true; status='Saving...'; await save(); status='Saved'; saving=false">Save</button>
+            <button data-if="saving" type="button" disabled>Saving...</button>
+        </section>
+        <section class="stack">
+            <progress data-attr-value="${progress}" max="10"></progress>
+            <div data-text="${progress} of 10"></div>
+        </section>
+        <section class="buttons">
+            <button data-if="!counting" type="button"
+                data-action="counting=true; progress=0; await countToTen(); counting=false">Count to 10</button>
+            <button data-if="counting" type="button" disabled>Counting...</button>
+        </section>
+        <section>
+            <div><code>save()</code> and <code>countToTen()</code> are async functions in this page. The count changes
+                inside <code>countToTen()</code>, between awaits, and nothing asks Reken to redraw.</div>
+        </section>
+    </main>
+</body>
+
+<div data-include="includes/demo-lib.html"></div>
+
+<script>
+    let status = 'Ready'
+    let saving = false
+    let counting = false
+    let progress = 0
+
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+
+    // Stands in for a request to a server
+    async function save() {
+        await sleep(1500)
+    }
+
+    async function countToTen() {
+        for (let i = 1; i <= 10; i++) {
+            await sleep(300)
+            progress = i
+        }
+    }
+</script>
+<script src="../src/reken.js"></script>
+</html>
