@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0'>
+
+    <link rel="stylesheet" href="https://unpkg.com/mvp.css">
+    <link rel="stylesheet" href="../assets/reken.css" />
+    <style>
+      .board {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+      .cell {
+        width: 30px;
+        height: 30px;
+        display: inline-block;
+        color: white;
+        display: inline-grid;
+        place-items: center;
+      }
+      .cell.a, .cell.pb {
+        background-color: red;
+      }
+      .cell.b, .cell.pa  {
+        background-color: blue;
+      }
+      .row {
+        display: flex;
+        flex-direction: row;
+      }
+      .row .cell {
+        padding: 0;
+        margin: 0;
+        display: inline-block;
+      }
+    </style>
+    <title>Reken - Red vs Blue</title>
+</head>
+
+<script>
+  let BOARD_SIZE = 12;
+
+  let {board, pa, pb} = initBoard();
+
+  // Initialize the game board and player positions
+  // Returns: Object containing the board and two players (pa, pb)
+  function initBoard(board=[], pa={}, pb={}) {
+    board.length = 0;
+    // Create a 12x12 board where top half is 'a' (red) and bottom half is 'b' (blue)
+    for (let i=0; i<BOARD_SIZE; i++) {
+      board[i] = [];
+      for (let j=0; j<BOARD_SIZE; j++) {
+        if (i<BOARD_SIZE/2) {
+          board[i][j] = 'a';
+        } else {
+          board[i][j] = 'b';
+        }
+      }
+    }
+    // Initialize players with random starting positions and directions
+    // pa: Player A (red) starts at top, moves downward
+    // pb: Player B (blue) starts at bottom, moves upward
+    Object.assign(pa, {x:parseInt(Math.random()*BOARD_SIZE), y:0, dx:Math.random()>0.5?1:-1, dy:1, field:'a', 'playerField':'pa', count:BOARD_SIZE*BOARD_SIZE/2}, pa);
+    Object.assign(pb, {x:parseInt(Math.random()*BOARD_SIZE), y:BOARD_SIZE-1, dx:Math.random()>0.5?1:-1, dy:-1, field:'b', 'playerField':'pb', count:BOARD_SIZE*BOARD_SIZE/2}, pb);
+    board[pa.y][pa.x] = 'pa';
+    board[pb.y][pb.x] = 'pb';
+    return {board, pa, pb};
+  }
+
+  // Update game state: move players and count territories
+  function updateBoard(pa, pb) {
+    calculateNewPosition(pa);
+    calculateNewPosition(pb);
+    // Count cells owned by player A (red)
+    pa.count = 0;
+    for (let row of board) {
+      for (let cell of row) {
+        if (cell === 'a' || cell === 'pa') {
+          pa.count = pa.count+1;
+        }
+      }
+    }
+    // Player B's territory is the remaining cells
+    pb.count = BOARD_SIZE*BOARD_SIZE - pa.count;
+  }
+
+  // Calculate new position for a player, handling bounces and collisions
+  function calculateNewPosition(player) {
+    // Clear current position
+    board[player.y][player.x] = player.field;
+
+    // Update x position and handle horizontal bounds
+    player.x += player.dx;
+    if (player.x < 0 || player.x > BOARD_SIZE-1) {
+        if (player.x < 0) player.x = 1;
+        if (player.x > BOARD_SIZE-1) player.x = BOARD_SIZE-2;
+        player.dx = -player.dx;
+    }
+    // Update y position and handle vertical bounds
+    player.y += player.dy;
+    if (player.y < 0 || player.y > BOARD_SIZE-1) {
+        if (player.y < 0) player.y = 1;
+        if (player.y > BOARD_SIZE-1) player.y = BOARD_SIZE-2;
+        player.dy = -player.dy;
+    }
+    // Check for collisions with opponent's territory
+    if (processCollisions(player)) {
+      player.dy = -player.dy;  // Bounce vertically on collision
+    }
+    // Update player's new position on board
+    board[player.y][player.x] = player.playerField;
+  }
+
+  // Check for collisions in surrounding cells
+  function processCollisions(player) {
+    let collision = false;
+    // Check diagonal, vertical, and horizontal adjacent cells
+    collision = processCollision(player.x+player.dx, player.y+player.dy, player.field) || collision;
+    collision = processCollision(player.x, player.y+player.dy, player.field) || collision;
+    collision = processCollision(player.x+player.dx, player.y, player.field) || collision;
+    return collision;
+  }
+
+  // Process collision for a single cell
+  // Returns true if cell was converted (collision occurred)
+  function processCollision(x,y,field) {
+    if (validLocation(x,y)) {
+      if (board[y][x] !== field) {
+        board[y][x] = field;
+        return true;
+      }
+    }
+  }
+
+  // Check if coordinates are within board boundaries
+  function validLocation(x,y) {
+    return x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE;
+  }
+</script>
+
+<body>
+    <header>
+        <h1>Reken - Red vs Blue</h1>
+        <source-code sourceurl="document.location.href"></source-code>
+    </header>
+    <main>
+        <section data-timer="1000/25:true:updateBoard(pa, pb)">
+          <div data-for="r:board" class="board">
+            <div data-for="c:r.item" class="row">
+              <div data-attr-class="cell ${c.item}"></div>
+            </div>
+          </div>
+        </section>
+        <section>
+          <div>
+            <div class="cell a"><span data-text="${pa.count}"></span></div>
+            <div class="cell b"><span data-text="${pb.count}"></span></div>
+          </div>
+        </section>
+        <section>
+          <button data-action="initBoard(board, pa, pb)">Restart</button>
+        </section>
+    </main>
+</body>
+<div data-include="includes/demo-lib.html"></div>
+
+<script src="../src/reken.js"></script>
+<script defer data-domain="reken.dev" src="https://analytics.henryvandenbroek.com/js/plausible.js"></script>
+
+</html>
