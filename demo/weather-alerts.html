@@ -14,9 +14,16 @@
             background: lightyellow;
         }
 
+        /* The backgrounds are light in both themes, so the text must be dark */
+        section#info aside,
+        section#info aside * {
+            color: #0b1b33;
+        }
+
         .reken-rest-busy {
             opacity: 0.5;
             background: silver;
+            color: #0b1b33;
             min-height: 400px;
             content: "Fetching..."
                 linear-gradient(lightgrey var(--card-height), transparent 0);
@@ -26,6 +33,7 @@
         #info.EMPTY {
             min-height: 400px;
             background: lightgreen;
+            color: #0b1b33;
             align-items: center;
         }
 
@@ -35,6 +43,7 @@
 
         #info.reken-rest-error {
             background: red;
+            color: #ffffff;
         }
 
         #info.reken-rest-error::after {
