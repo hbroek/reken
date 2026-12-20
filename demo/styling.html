@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<!-- The standard elements as styled by mvp.css and reken.css. reken.css sets the blue and orange colors,
+     and switches to dark colors when the visitor's system is set to dark mode. -->
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0' >
+    <link rel="stylesheet" href="https://unpkg.com/mvp.css">
+    <link rel="stylesheet" href="../assets/reken.css"/>
+    <title>Reken - styling</title>
+</head>
+<body>
+    <header>
+        <nav>
+            <ul>
+                <li><a href="index.html">Demos</a></li>
+                <li><a href="../integrations/index.html">Integrations</a></li>
+            </ul>
+        </nav>
+        <h1>Reken - styling</h1>
+        <p>The elements of <mark>mvp.css</mark> as styled by <code>reken.css</code>. The colors follow your system's light or dark setting.</p>
+        <source-code sourceurl="document.location.href"></source-code>
+    </header>
+
+    <main>
+        <section>
+            <header>
+                <h2>Cards and text</h2>
+                <p>Plain text with a <a href="#">link</a>, some <b>bold</b>, <i>italic</i> and <code>inline code</code>.
+                    Reken keeps your HTML plain and your page <mark>dynamic</mark>.</p>
+            </header>
+            <aside>
+                <h3>Counter</h3>
+                <p data-var="let count = 0" data-text="Count: ${count}"></p>
+                <button data-action="count++" type="button">Increase</button>
+            </aside>
+            <aside>
+                <h3>Card</h3>
+                <p>A card has a border, a radius and a shadow.</p>
+                <p><small>Secondary text</small></p>
+            </aside>
+            <aside>
+                <h3>Card</h3>
+                <p>Cards wrap to fill the width.</p>
+                <p><small>More secondary text</small></p>
+            </aside>
+        </section>
+
+        <hr>
+        <section>
+            <blockquote>
+                "Simplicity is the soul of efficiency."
+                <footer><i>- Austin Freeman</i></footer>
+            </blockquote>
+        </section>
+
+        <hr>
+        <section>
+            <form onsubmit="return false" style="width:100%">
+                <header><h2>Form</h2></header>
+                <label>Name <input type="text" placeholder="Your name" data-value="let name = ''"></label>
+                <label>Volume <input type="range" min="0" max="100" data-value="let volume = 40"></label>
+                <label><input type="checkbox" data-value="let agree = false"> I agree</label>
+                <p data-text="Hello ${name || 'stranger'}, volume ${volume}, agreed: ${agree}"></p>
+                <button type="button">Primary</button>
+                <a href="#"><i>Link button</i></a>
+            </form>
+        </section>
+
+        <hr>
+        <section>
+            <table>
+                <thead>
+                    <tr><th>Language</th><th>Year</th><th>Typing</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>JavaScript</td><td>1995</td><td>Dynamic</td></tr>
+                    <tr><td>TypeScript</td><td>2012</td><td>Static</td></tr>
+                    <tr><td>Python</td><td>1991</td><td>Dynamic</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section>
+            <pre><code>&lt;h1 data-var="name='World'" data-text="Hello ${name}"&gt;&lt;/h1&gt;</code></pre>
+        </section>
+    </main>
+    <footer>
+        <p>Footer with <a href="#">a link</a>. <small>Secondary text in the footer.</small></p>
+    </footer>
+</body>
+
+<div data-include="includes/demo-lib.html"></div>
+
+<script src="../src/reken.js"></script>
+</html>
