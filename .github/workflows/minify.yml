@@ -55,6 +55,10 @@ jobs:
       - name: Build developer handbook
         run: bash documentation/developer-guide/build-handbook.sh "$GITHUB_WORKSPACE/dist/documentation/developer-guide/reken-developer-handbook.md"
 
+      # The cheat sheet links to the handbook, which is HTML in dist
+      - name: Copy cheat sheet
+        run: sed 's#(developer-guide/toc.md)#(developer-guide/toc.html)#' documentation/cheatsheet.md > dist/documentation/cheatsheet.md
+
       # Create a zip for the examples
       - name: Create Zip File
         run: |
