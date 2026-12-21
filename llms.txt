@@ -18,6 +18,7 @@ Things worth knowing before writing Reken code:
 ## Documentation
 
 - [README](https://github.com/hbroek/reken/blob/main/README.md): overview, installation and the attribute list.
+- [Reken Developer Handbook, full markdown](https://reken.dev/dist/documentation/developer-guide/reken-developer-handbook.md): the complete handbook in one file (about 135 KB). Use it when the compressed handbook leaves a question open.
 - [Developer handbook, table of contents](https://github.com/hbroek/reken/blob/main/documentation/developer-guide/toc.md): 14 chapters. The attribute reference is chapter 4 and the JavaScript API is chapter 6.
 - [Attribute reference (chapter 4)](https://raw.githubusercontent.com/hbroek/reken/main/documentation/developer-guide/chapter-4.md): every `data-*` attribute with examples.
 - [JavaScript API (chapter 6)](https://raw.githubusercontent.com/hbroek/reken/main/documentation/developer-guide/chapter-6.md): `reken.version`, `force_calculate`, `hold`, `start`, `ready` and the startup events.
