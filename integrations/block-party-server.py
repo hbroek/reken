@@ -31,6 +31,7 @@ players = {}   # the StreamWriter of every connected player -> its seat
 game_log = []  # every action of the game
 SEAT_ORDER = ['s', 'n', 'e', 'w']  # the first player sits south, the second north (opposite), then east and west
 ACTIONS = {'place', 'erase', 'collect', 'clear', 'emote'}
+FIELDS = {'k', 'x', 'z', 'color', 'id', 'text'}  # nothing else is kept, so an action is small
 MAX_LOG = 20000
 
 
@@ -53,9 +54,9 @@ async def game(reader, writer):
                 action = json.loads(raw)['a']
                 if action['k'] not in ACTIONS:
                     continue
-                # keep it flat and short, and take the seat from the connection, never from the client
-                action = {str(k)[:20]: (v if isinstance(v, (int, float, bool)) else str(v)[:50])
-                          for k, v in action.items() if isinstance(v, (str, int, float, bool))}
+                # keep only the known fields, short, and take the seat from the connection, never from the client
+                action = {k: (v if isinstance(v, (int, float, bool)) else str(v)[:50])
+                          for k, v in action.items() if k in FIELDS and isinstance(v, (str, int, float, bool))}
             except (ValueError, KeyError, TypeError, AttributeError):
                 continue
             action['by'] = seat

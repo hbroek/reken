@@ -9,12 +9,13 @@ serve(pages, sockets, port) runs a server on one port that does three things:
 """
 import asyncio, base64, hashlib, json, socket, struct
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent  # the repository, pages are relative to it
 TYPES = {'.html': 'text/html', '.js': 'text/javascript'}
 GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'  # fixed by the WebSocket standard (RFC 6455)
 MAX_MESSAGE = 64 * 1024
+SEND_TIMEOUT = 5  # seconds a client may take to accept a message
 
 
 # ---- A small QR code encoder: byte mode, error correction level L, versions 1 to 5 (up to 106 bytes) ----
@@ -241,9 +242,10 @@ async def send(writer, obj):
     """Sends obj as JSON text. Returns False when the client has gone."""
     try:
         writer.write(frame(1, json.dumps(obj).encode()))
-        await writer.drain()
+        await asyncio.wait_for(writer.drain(), SEND_TIMEOUT)
         return True
-    except ConnectionError:
+    except (ConnectionError, asyncio.TimeoutError):  # gone, or too slow to read: drop it so nobody waits for it
+        writer.close()
         return False
 
 
@@ -272,6 +274,11 @@ def serve(pages, sockets, port, title):
                 page = '/'
 
             if path in sockets and headers.get('upgrade', '').lower() == 'websocket':
+                origin = urlsplit(headers.get('origin', '')).netloc
+                if origin and origin != headers.get('host'):  # a page from another site, it is not ours
+                    writer.write(b'HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
+                    await writer.drain()
+                    return
                 accept = base64.b64encode(hashlib.sha1((headers['sec-websocket-key'] + GUID).encode()).digest()).decode()
                 writer.write(('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
                               f'Sec-WebSocket-Accept: {accept}\r\n\r\n').encode())
