@@ -5064,6 +5064,15 @@
           expect(page.doc.querySelector('#one .out')).to.have.text('abc: 1')
           expect(page.doc.querySelector('#two .out')).to.have.text('xyz: 2')
         })
+        it('supports data-stream on the tag of a component instance, in the scope of the page', async () => {
+          const page = await loadFixture('../stream/component.html')
+          const sockets = page.win.fakeSockets.filter(s => s.url === 'wss://example.test/on-the-tag')
+          expect(sockets, 'sockets').to.have.length(1)
+          sockets[0].open()
+          sockets[0].receive('from the tag')
+          await wait(80)
+          expect(page.doc.getElementById('from-tag')).to.have.text('from the tag')
+        })
       })
     })
 
