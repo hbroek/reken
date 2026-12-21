@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<!-- data-stream with a WebSocket url. The server echoes what it receives. Your message is added to the list as
+     soon as you send it (right), and the echo that comes back through the stream is added when it arrives (left).
+     The echo is an object, because messages that are JSON are parsed. -->
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0' >
+    <link rel="stylesheet" href="https://unpkg.com/mvp.css">
+    <link rel="stylesheet" href="../assets/reken.css"/>
+    <title>Reken - WebSocket echo with data-stream</title>
+    <style>
+        .dot {
+            display: inline-block;
+            width: 0.8em;
+            height: 0.8em;
+            border-radius: 50%;
+            background: gray;
+        }
+        .reken-stream-open .dot { background: seagreen; }
+        .reken-stream-connecting .dot { background: orange; }
+        .reken-stream-error .dot { background: crimson; }
+
+        main section.messenger {
+            display: block;
+            max-width: 32em;
+            margin: 0 auto;
+        }
+        .messenger h2 {
+            text-align: center;
+        }
+        .compose {
+            display: flex;
+            gap: 0.5em;
+        }
+        .compose input {
+            flex: 1;
+            margin: 0;
+        }
+        .compose button {
+            margin: 0;
+        }
+        .thread {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5em;
+            margin-top: 1em;
+            margin-bottom: 2em;
+        }
+        .row {
+            display: flex;
+            justify-content: flex-start;
+        }
+        .row.mine {
+            justify-content: flex-end;
+        }
+        .message {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            max-width: 75%;
+        }
+        .row.mine .message {
+            align-items: flex-end;
+        }
+        .who {
+            font-size: 0.75em;
+            color: var(--color-text-secondary);
+            margin: 0 0.8em 0.15em;
+        }
+        .bubble {
+            max-width: 100%;
+            padding: 0.5em 0.9em;
+            border-radius: 1.2em 1.2em 1.2em 0.2em;
+            background: var(--color-bg-secondary);
+            color: var(--color-text);
+            overflow-wrap: anywhere;
+        }
+        .row.mine .bubble {
+            border-radius: 1.2em 1.2em 0.2em 1.2em;
+            background: var(--color-link);
+            color: var(--color-bg);
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Reken - WebSocket echo</h1>
+        <source-code sourceurl="document.location.href"></source-code>
+    </header>
+
+    <main>
+        <section class="messenger">
+            <h2 data-stream="messages:wss://echo.websocket.org/" data-stream-options="chat">
+                <span class="dot"></span> <span data-text="${(chat.reken_stream_status || '').replace('reken-stream-', '')}"></span>
+            </h2>
+            <div class="compose">
+                <input type="text" placeholder="Type a message and press Enter" autocomplete="off"
+                    data-value="draft"
+                    data-on-input="draft = e.target.value"
+                    data-on-keydown="if (e.key === 'Enter') sendMessage()"
+                    data-attr-disabled="chat.reken_stream_status !== 'reken-stream-open'">
+                <button type="button" data-action="sendMessage()"
+                    data-attr-disabled="!draft || chat.reken_stream_status !== 'reken-stream-open'">Send</button>
+            </div>
+            <div class="thread" data-for="message:messages.slice(-30).reverse()">
+                <div class="row" data-class="mine:message.item.mine">
+                    <div class="message">
+                        <span class="who" data-text="${message.item.mine ? 'Me' : 'Echo'}"></span>
+                        <span class="bubble" data-text="${message.item.text ?? message.item}"></span>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section>
+            <div><code>data-stream="messages:wss://echo.websocket.org/"</code> opens a <code>WebSocket</code>.
+                <code>chat.send(...)</code> sends an object as JSON. What you send is added to the list on the right,
+                the echo that arrives through the stream is added on the left. The connection reopens by itself when it drops.</div>
+        </section>
+    </main>
+</body>
+
+<div data-include="includes/demo-lib.html"></div>
+
+<script>
+    let messages = []
+    let chat = {}
+    let draft = ''
+
+    // Shows the message on the right, then sends it. The echo arrives as a new message in the stream.
+    function sendMessage() {
+        if (!draft) return
+        messages.push({mine: true, text: draft})
+        chat.send({text: draft})
+        draft = ''
+    }
+</script>
+<script src="../src/reken.js"></script>
+<script defer data-domain="reken.dev" src="https://analytics.henryvandenbroek.com/js/plausible.js"></script>
+
+</html>

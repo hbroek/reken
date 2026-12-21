@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>data-stream with WebSockets</title>
+  <script src="fakes.js"></script>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <span id="latest" data-text="${latest}" data-stream="latest:wss://example.test/latest"></span>
+  <span id="declared" data-text="${declared}" data-stream="declared='none':wss://example.test/declared"></span>
+  <ul id="list" data-for="m:list" data-stream="list:wss://example.test/list">
+    <li data-text="${m.item.text}"></li>
+  </ul>
+  <span id="picked" data-text="${picked}" data-stream="picked:payload.name:wss://example.test/picked"></span>
+  <span id="room" data-text="${room}" data-stream="room:wss://example.test/room/${roomName}"></span>
+  <button id="other-room" data-action="roomName='b'">other room</button>
+  <span id="toggled" data-text="${toggled}" data-stream="toggled:${on ? 'wss://example.test/toggled' : ''}"></span>
+  <button id="switch-off" data-action="on=false">off</button>
+  <span id="status" data-stream="statusValue:wss://example.test/status" data-stream-options="statusOptions"></span>
+  <span id="chat" data-stream="chatValue:wss://example.test/chat" data-stream-options="chatOptions"></span>
+  <button id="send-object" data-action="true:chatOptions.send({text: 'hi'})">send object</button>
+  <button id="send-text" data-action="chatOptions.send('plain')">send text</button>
+  <span id="again" data-stream="againValue:wss://example.test/again"></span>
+  <span id="once" data-stream="onceValue:wss://example.test/once" data-stream-options="onceOptions"></span>
+  <span id="relative" data-stream="relativeValue:ws:/live/feed"></span>
+  <span id="revived" data-text="${revived}" data-stream="revived:wss://example.test/revived" data-stream-options="revivedOptions"></span>
+  <span id="secure" data-stream="secureValue:wss://example.test/secure" data-stream-options="secureOptions"></span>
+  <script>
+    let latest = ''
+    let list = []
+    let picked = ''
+    let roomName = 'a'
+    let room = ''
+    let on = true
+    let toggled = ''
+    let statusValue = ''
+    let statusOptions = {}
+    let chatValue = ''
+    let chatOptions = {}
+    let againValue = ''
+    let onceValue = ''
+    let onceOptions = {reconnect: false}
+    let relativeValue = ''
+    let revived = ''
+    let calls = []
+    let revivedOptions = {
+      reviver: (key, value) => key === 'when' ? 'date:' + value : value,
+      callback: (options, message) => calls.push(message)
+    }
+    let secureValue = ''
+    let secureOptions = {protocols: ['v1.chat']}
+    window.socketFor = (url) => fakeSockets.filter(s => s.url === url)
+  </script>
+  <script src="../../src/reken.js"></script>
+</body>
+</html>

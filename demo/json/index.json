@@ -31,6 +31,8 @@
     {"name": "spa.html", "tags":["data-if","data-arg-","data-action","data-attr-", "data-var"]},
     {"name": "spa-with-routing.html", "tags":["data-route","data-arg-","data-component","data-action","data-attr-","data-text"]},
     {"name": "sparkline.html", "tags":["data-component","data-arg-","data-interval","data-timer","data-attr-", "data-calc"]},
+    {"name": "stream-sse.html", "tags":["data-stream","data-stream-options","data-for","data-text"]},
+    {"name": "stream-websocket.html", "tags":["data-stream","data-stream-options","data-for","data-text","data-value","data-action","data-attr-"]},
     {"name": "svg.html", "tags":["data-value","data-for","data-attr-"]},
     {"name": "tictactoe.html", "tags":["data-component","data-arg-","data-text","data-calc","data-for","data-action"]},
     {"name": "weather-alerts.html", "tags":["data-text","data-for","data-rest","data-value","data-attr-","data-action","data-class", "data-var"]}

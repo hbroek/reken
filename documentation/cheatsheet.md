@@ -141,6 +141,23 @@ A new URL triggers a new request. The element gets the class `reken-rest-busy`, 
 
 After a request, read `options.reken_rest_status`, `options.response`, `options.errorMessage` and `options.errorBody`.
 
+## Streams (WebSockets and Server-Sent Events)
+
+```html
+<ul data-for="m:messages" data-stream="messages=[]:wss://example.com/chat/${room}" data-stream-options="chat">
+  <li data-text="${m.item.text}"></li>
+</ul>
+<button data-action="true:chat.send({text: draft}); draft=''">Send</button>
+<span data-text="${price}" data-stream="price=0:https://example.com/prices"></span>
+```
+
+- `ws:` and `wss:` urls open a WebSocket (two-way). Any other url opens a Server-Sent Events stream (receive only). `ws:/path` is a WebSocket on the page's own host.
+- A variable that starts as an array collects the messages, any other variable holds the latest. JSON messages are parsed.
+- The url is a template. A changed url reconnects, an empty url closes the stream.
+- The element gets `reken-stream-connecting`, `-open`, `-closed` or `-error` (also in `options.reken_stream_status`).
+- Options: `reconnect: false`, `protocols`, `event` (named SSE event), `withCredentials`, `reviver`, `callback`. WebSockets get `options.send(data)`.
+- WebSockets reconnect by themselves (1 s, then longer up to 30 s).
+
 ## Routing
 
 Routes follow the URL hash.

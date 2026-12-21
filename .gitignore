@@ -2,3 +2,12 @@
 **/settings.json
 **/*.code-workspace
 playground/**
+# Kindle Create book publishing folders
+documentation/developer-guide/KPF/
+documentation/developer-guide/Reken Developer Handbook/
+documentation/developer-guide/chapter-12345678910_KC/
+documentation/developer-guide/all-chapters.docx
+documentation/developer-guide/all-chapters.md
+documentation/developer-guide/chapter-all.docx
+documentation/developer-guide/chapter-all.md
+documentation/developer-guide/reken-developer-handbook.md

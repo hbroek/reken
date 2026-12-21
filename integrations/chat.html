@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<!-- A chat page for integrations/chat-server.py: python3 integrations/chat-server.py, then open http://localhost:8765/
+     data-stream="messages:ws:/chat" opens a WebSocket to /chat on the host that served this page,
+     so it also works for other devices that open http://<your-ip>:8765/ -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reken chat</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, sans-serif; max-width: 32em; margin: 1em auto; padding: 0 1em; }
+    h1 { font-size: 1.3em; display: flex; align-items: center; gap: .5em; }
+    .dot { width: .7em; height: .7em; border-radius: 50%; background: gray; }
+    .reken-stream-open .dot { background: seagreen; }
+    .reken-stream-connecting .dot { background: orange; }
+    .reken-stream-error .dot { background: crimson; }
+    .status { font-size: .7em; font-weight: normal; opacity: .7; }
+    .offline { padding: .6em .9em; border-radius: .6em; background: color-mix(in srgb, crimson 15%, transparent); font-size: .85em; margin-bottom: 1em; }
+    .offline code { overflow-wrap: anywhere; }
+    .compose { display: flex; gap: .5em; }
+    .compose input { flex: 1; min-width: 0; padding: .5em; font: inherit; }
+    .compose button { padding: .5em 1em; font: inherit; }
+    #name { max-width: 8em; flex: none; }
+    .join { margin-top: 1em; font-size: .85em; }
+    .join summary { cursor: pointer; opacity: .8; }
+    .join .code { display: flex; align-items: center; gap: 1em; margin-top: .5em; }
+    .join img { width: 9em; height: 9em; border-radius: .5em; background: white; }
+    .join a { overflow-wrap: anywhere; }
+    .thread { display: flex; flex-direction: column; gap: .5em; margin-top: 1em; }
+    .row { display: flex; }
+    .row.mine { justify-content: flex-end; }
+    .row.system { justify-content: center; font-size: .75em; opacity: .6; }
+    .message { display: flex; flex-direction: column; max-width: 75%; }
+    .row.mine .message { align-items: flex-end; }
+    .who { font-size: .75em; opacity: .7; margin: 0 .8em .15em; }
+    .bubble { padding: .5em .9em; border-radius: 1.2em 1.2em 1.2em .2em; background: color-mix(in srgb, currentColor 12%, transparent); overflow-wrap: anywhere; }
+    .row.mine .bubble { border-radius: 1.2em 1.2em .2em 1.2em; background: #123a7a; color: white; }
+  </style>
+</head>
+<body>
+  <h1 data-stream="messages:ws:/chat" data-stream-options="chat">
+    <span class="dot"></span> Reken chat
+    <span class="status" data-text="${(chat.reken_stream_status || '').replace('reken-stream-', '')}"></span>
+  </h1>
+
+  <div class="offline" data-if="['reken-stream-closed', 'reken-stream-error'].includes(chat.reken_stream_status)">
+    Not connected. This chat needs its server: run <code>python3 integrations/chat-server.py</code>, then open <code>http://localhost:8765/</code>
+  </div>
+
+  <div class="compose">
+    <input id="name" type="text" placeholder="Your name" autocomplete="off"
+      data-value="name" data-on-input="name = e.target.value">
+    <input type="text" placeholder="Type a message and press Enter" autocomplete="off" autofocus
+      data-value="draft"
+      data-on-input="draft = e.target.value"
+      data-on-keydown="if (e.key === 'Enter') sendMessage()"
+      data-attr-disabled="chat.reken_stream_status !== 'reken-stream-open'">
+    <button type="button" data-action="sendMessage()"
+      data-attr-disabled="!draft || chat.reken_stream_status !== 'reken-stream-open'">Send</button>
+  </div>
+
+  <!-- The server works out its own network address and draws the QR code (/qr.svg). -->
+  <div data-rest="info:/info.json">
+  <details class="join" open data-if="info.url">
+    <summary>Join from another device</summary>
+    <div class="code">
+      <img src="/qr.svg" alt="QR code with the address of this chat">
+      <div>Scan the code, or open<br><a data-attr-href="${info.url}" data-text="${info.url}"></a><br>on the same network.</div>
+    </div>
+  </details>
+  </div>
+
+  <!-- Newest on top. The server sends your own message back too, so it appears when the server has it. -->
+  <div class="thread" data-for="message:messages.slice(-50).reverse()">
+    <div class="row" data-class="system:message.item.system;mine:!message.item.system && message.item.name === name">
+      <div class="message">
+        <span class="who" data-if="!message.item.system"
+          data-text="${message.item.name} ${message.item.time}"></span>
+        <span class="bubble" data-text="${message.item.text}"></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let messages = []
+    let chat = {}
+    let info = {}
+    let draft = ''
+    let name = 'Guest ' + Math.floor(Math.random() * 900 + 100)
+
+    function sendMessage() {
+      if (!draft.trim()) return
+      chat.send({name: name || 'Anonymous', text: draft})
+      draft = ''
+    }
+  </script>
+  <script src="../src/reken.js"></script>
+</body>
+</html>

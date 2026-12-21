@@ -1,4 +1,4 @@
-# Reken, compressed handbook for LLMs (v0.12.0.0)
+# Reken, compressed handbook for LLMs (v0.13.0.0)
 
 Reken is a dependency-free JavaScript library (MIT license) for building dynamic web pages from plain HTML, CSS and a little JavaScript. You add `data-*` attributes to normal HTML elements. Reken keeps the page in sync with your variables. There is no build step, no virtual DOM, no JSX and no component framework to learn. Reken works on the live DOM and only touches nodes whose value changed. Works in modern browsers (ES6+, no IE). Author: Henry van den Broek. Source: https://github.com/hbroek/reken . Website, demos and REPL: https://www.reken.dev
 
@@ -32,7 +32,7 @@ Minimal page:
 
 ## Installing
 
-- CDN (latest): `https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js`. A specific version can be pinned with `@0.12.0.0` (version tags are `v0.12.0.0` style).
+- CDN (latest): `https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js`. A specific version can be pinned with `@0.13.0.0` (version tags are `v0.13.0.0` style).
 - Or download `dist/reken.min.js` from the repository and serve it yourself.
 - Optional stylesheet used by the demos: `assets/reken.css` (a thin layer on top of mvp.css).
 - `reken.version` holds the version string.
@@ -199,6 +199,32 @@ The URL is a template. When the URL changes, a new request is made. The element 
 | `reviver(name, value)` | Converts properties, such as date strings |
 
 After a request read `options.reken_rest_status`, `options.response`, `options.errorMessage` and `options.errorBody`. The target server must allow the browser's request (CORS).
+
+## Streams: WebSockets and Server-Sent Events (data-stream)
+
+`data-stream="variable:url"` (or `variable:path:url`) puts every message a server pushes into a variable and redraws the page. Options go in a variable named by `data-stream-options`.
+
+```html
+<ul data-for="m:messages" data-stream="messages=[]:wss://example.com/chat/${room}" data-stream-options="chat">
+  <li data-text="${m.item.text}"></li>
+</ul>
+<input data-value="draft">
+<button data-action="true:chat.send({text: draft}); draft=''">Send</button>
+<p data-if="chat.reken_stream_status !== 'reken-stream-open'">Connecting...</p>
+
+<span data-text="${price}" data-stream="price=0:https://example.com/prices"></span>
+```
+
+- The url decides the transport: `ws:` or `wss:` opens a WebSocket (two-way), any other url opens a Server-Sent Events stream (`EventSource`, receive only). `ws:/path` is a WebSocket on the page's own host (`wss:` on an https page).
+- A variable that starts as an array collects the messages (append, never cleared by Reken). Any other variable holds the latest message. `variable=initialValue` creates it.
+- A message that is valid JSON is parsed (`{"a":1}` becomes an object, `42` a number), other messages stay text. A path (`name:payload.user:url`) selects part of each message.
+- The url is a template. A changed url closes the old connection and opens a new one. An empty url closes the stream (`feed:${on ? '/feed' : ''}`).
+- `options.send(data)` exists on WebSockets only. Strings and binary data are sent as they are, other values as JSON. Messages sent before the socket is open are held. On an SSE stream `send` logs a warning.
+- The element gets the class `reken-stream-connecting`, `reken-stream-open`, `reken-stream-closed` or `reken-stream-error`, and `options.reken_stream_status` holds the same value. `options.errorMessage` holds the last error.
+- WebSockets reconnect by themselves after 1 s, 2 s, 4 s ... up to 30 s. The browser reconnects SSE by itself. `reconnect: false` turns it off. An SSE stream the browser gave up on is not retried.
+- Options: `reconnect`, `protocols` (WebSocket), `event` (SSE named event, otherwise unnamed messages), `withCredentials` (SSE), `reviver(key, value)`, `callback(options, message)` (runs before the message is stored, also the place to trim a long array).
+- Browsers cannot set headers on either transport: put a token in the url, or in `protocols`. SSE is GET only, so streaming APIs that need a POST are not covered: use an `await` handler with `fetch`.
+- A stream is not closed when its element is removed (for example a shrinking `data-for`). Make the url empty to close it.
 
 ## Routing (hash based)
 

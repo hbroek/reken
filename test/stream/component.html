@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>data-stream inside a component</title>
+  <script src="fakes.js"></script>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <ticker-box id="one" symbol="abc"></ticker-box>
+  <ticker-box id="two" symbol="xyz"></ticker-box>
+  <!-- A stream on the tag of a component instance works in the page that uses the component -->
+  <ticker-box id="three" symbol="inst" data-stream="fromTag:wss://example.test/on-the-tag"></ticker-box>
+  <span id="from-tag" data-text="${fromTag}"></span>
+  <template data-component="ticker-box" data-arg-symbol="none">
+    <div>
+      <span class="out" data-text="${symbol}: ${value}"></span>
+      <i data-stream="value:wss://example.test/ticker/${symbol}"></i>
+      <script>
+        let value = '-'
+      </script>
+    </div>
+  </template>
+  <script>
+    let fromTag = ''
+  </script>
+  <script src="../../src/reken.js"></script>
+</body>
+</html>
