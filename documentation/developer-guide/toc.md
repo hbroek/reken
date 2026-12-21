@@ -48,6 +48,7 @@
    - `data-include`
    - `data-ref`
    - `data-import`
+   - `data-stream`
 
 
 5. [Advanced Features](chapter-5.html)

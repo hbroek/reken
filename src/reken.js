@@ -23,6 +23,8 @@
 * - data-for: Takes a var name following by a iterating javascript iterable object or a number. The first child of the element containing data-for will be replicated with the number of the elements in the iterable object or the number of times specifed. in the for loop the var element will contain property index and with an iterable object the item property. Nested loops a are allowed.
 * - data-rest: Takes a javascript variable and a rest service JSON endpoint. Once the rest service is resolved the javascript variable contains the object representing the json. An optional property path in the resultsset can be specified. When the url changes the rest call gets executed again. The url can is an evaluated template string. That is how you can parameterize your rest calls.
 * - data-rest-options: Takes a javascript variable with options to pass into the rest fetch call.
+* - data-stream: Takes a javascript variable and the url of a WebSocket (ws: or wss:) or of a Server-Sent Events stream (any other url). Every message is put in the variable, when the variable starts as an array the messages are appended. An optional property path in the message can be specified. When the url changes the stream is reopened, an empty url closes it.
+* - data-stream-options: Takes a javascript variable with options for the stream (send, reconnect, protocols, event, withCredentials, reviver, callback) and the status of the connection.
 * - data-calc: Set this attribute on an script tag that needs to be excuted everytime there is a model update. Use for example to recalculate formulas.
 * - data-component: Define and reference a component. Components can have members vars by defining them with "let varname = value" and component methods for internal use. by defining a script block in the component. To reexecute component state for every event add  script block with the calc attribute.
 * - data-attr-*: Set element with attr value. If the attribute is a boolean attr eg. disabled, read-only; the value is evaluated as a boolean at the attr will be added it evaluates to true. 
@@ -214,6 +216,149 @@ class $RekenBase {
                 }
                 reken.force_calculate();
             })
+    }
+
+    // data-stream: pushes the messages of a WebSocket (ws: and wss: urls) or of a Server-Sent Events stream
+    // (every other url) into a variable. The connection of an element lives in this map. The generated code
+    // calls processStream on every controller run, it only does something when the url has changed.
+    static streams = new WeakMap()
+    static streamClasses = ['connecting', 'open', 'closed', 'error'].map(status => 'reken-stream-' + status)
+
+    // A variable that starts as an array collects the messages, any other variable holds the latest one.
+    static streamValue(current, message) {
+        if (Array.isArray(current)) {
+            current.push(message)
+            return current
+        }
+        return message
+    }
+
+    static reviveMessage(value, reviver) {
+        if (Array.isArray(value))
+            value.forEach(entry => $RekenBase.reviveMessage(entry, reviver))
+        else if (value !== null && typeof value === 'object')
+            Object.keys(value).forEach(key => { value[key] = reviver(key, value[key]) })
+    }
+
+    static processStream(elem, _url, _options, update) {
+        const previous = $RekenBase.streams.get(elem)
+        if (previous && previous.url === _url)
+            return
+        if (previous)
+            previous.close()
+
+        const state = {
+            url: _url,
+            socket: undefined,
+            closed: false,
+            timer: undefined,
+            delay: 1000,
+            close() {
+                this.closed = true
+                clearTimeout(this.timer)
+                if (this.socket)
+                    this.socket.close()
+            }
+        }
+        $RekenBase.streams.set(elem, state)
+
+        const setStatus = (status) => {
+            _options.reken_stream_status = status
+            elem.classList.remove(...$RekenBase.streamClasses)
+            elem.classList.add(status)
+            document.body.parentElement.$class?.nextTick()
+        }
+        // Messages that are JSON become objects, numbers and so on, anything else stays text
+        const handle = (raw) => {
+            let message = raw
+            if (typeof raw === 'string') {
+                try { message = JSON.parse(raw) } catch (e) { /* plain text */ }
+            }
+            if (typeof _options.reviver === 'function')
+                $RekenBase.reviveMessage(message, _options.reviver)
+            if (typeof _options.callback === 'function')
+                _options.callback(_options, message)
+            update(message)
+        }
+        const isCurrent = (connection) => !state.closed && state.socket === connection
+
+        if (!_url) { // An empty url means closed
+            setStatus('reken-stream-closed')
+            return
+        }
+
+        if (/^wss?:/i.test(_url)) {
+            // ws:/path is on the host of the page
+            const socketUrl = /^wss?:\/(?!\/)/i.test(_url)
+                ? (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + _url.replace(/^wss?:/i, '')
+                : _url
+            const queue = []
+            _options.send = (data) => {
+                const payload = (typeof data === 'string' || data instanceof ArrayBuffer || ArrayBuffer.isView(data)
+                    || (typeof Blob !== 'undefined' && data instanceof Blob)) ? data : JSON.stringify(data)
+                if (state.socket && state.socket.readyState === 1)
+                    state.socket.send(payload)
+                else
+                    queue.push(payload)
+            }
+            const connect = () => {
+                setStatus('reken-stream-connecting')
+                const socket = new WebSocket(socketUrl, _options.protocols)
+                state.socket = socket
+                socket.onopen = () => {
+                    if (!isCurrent(socket)) return
+                    state.delay = 1000
+                    delete _options.errorMessage
+                    setStatus('reken-stream-open')
+                    while (queue.length)
+                        socket.send(queue.shift())
+                }
+                socket.onmessage = (e) => {
+                    if (isCurrent(socket)) handle(e.data)
+                }
+                socket.onerror = () => {
+                    if (!isCurrent(socket)) return
+                    _options.errorMessage = 'WebSocket error'
+                    setStatus('reken-stream-error')
+                }
+                socket.onclose = () => {
+                    if (!isCurrent(socket)) return
+                    setStatus('reken-stream-closed')
+                    if (_options.reconnect === false)
+                        return
+                    // Try again, waiting longer every time up to 30 seconds
+                    state.timer = setTimeout(connect, state.delay)
+                    state.delay = Math.min(state.delay * 2, 30000)
+                }
+            }
+            connect()
+        }
+        else {
+            _options.send = () => console.warn('data-stream: send is not available on a Server-Sent Events stream, use data-rest to post to the server')
+            setStatus('reken-stream-connecting')
+            const source = new EventSource(_url, {withCredentials: !!_options.withCredentials})
+            state.socket = source
+            source.onopen = () => {
+                if (!isCurrent(source)) return
+                delete _options.errorMessage
+                setStatus('reken-stream-open')
+            }
+            if (_options.event)
+                source.addEventListener(_options.event, (e) => { if (isCurrent(source)) handle(e.data) })
+            else
+                source.onmessage = (e) => { if (isCurrent(source)) handle(e.data) }
+            source.onerror = () => {
+                if (!isCurrent(source)) return
+                if (source.readyState === 2 || _options.reconnect === false) {
+                    // The browser gave up, or reconnecting is switched off
+                    source.close()
+                    _options.errorMessage = 'EventSource error'
+                    setStatus('reken-stream-error')
+                }
+                else
+                    setStatus('reken-stream-connecting') // The browser tries again by itself
+            }
+        }
     }
 
     static typedReturn(elem, value) {
@@ -537,7 +682,7 @@ class $RekenBase {
                         if (key.startsWith('arg') || key.startsWith('bind') || key.startsWith('action1') || key.startsWith('style1')
                             || key.startsWith('class1') || key.startsWith('if1') || key.startsWith('on1') || key.startsWith('attr1')
                             || key.startsWith('timer1') || key.startsWith('interval1') || key.startsWith('route1') 
-                            || key.startsWith('rest1') || key.startsWith('rest-options1') || key.startsWith('calc1') || key.startsWith('ref1') || key.startsWith('var1'))
+                            || key.startsWith('rest1') || key.startsWith('rest-options1') || key.startsWith('stream1') || key.startsWith('calc1') || key.startsWith('ref1') || key.startsWith('var1'))
                             filteredKeys.push(key)
                     }
                     keys = filteredKeys;
@@ -1096,6 +1241,45 @@ class $RekenBase {
                         controlCode.third.push("    $RekenBase.processRestCall(" + elemString + ",`" + _url + "`, "+options+", (js)=>{"+ " if ((this instanceof $main && !"+isDeclaration+") || !this.hasOwnProperty('"+_array+"')) " + _array + "=js" + path + "; else this." + _array + "=js" + path +";$mainInstance.controller({})})");
                         break;
                     }
+                    case "stream1": {
+                            if (componentRoot)
+                                break;
+                        }
+                    case "stream": {
+                        // variable:url or variable:path:url, like data-rest
+                        let _variable = value.substring(0, value.indexOf(':'));
+                        let _streamUrl = value.substring(value.indexOf(':') + 1);
+                        let _streamPath = '';
+                        let _nextToken = _streamUrl.indexOf(':')
+
+                        if (_nextToken == 0)
+                            _streamUrl = _streamUrl.substring(1);
+
+                        if (_nextToken > 0 && !/^(https?:|wss?:|\$\{)/i.test(_streamUrl)) {
+                            _streamPath = (_streamUrl.startsWith('[')?'':'.') + _streamUrl.substring(0, _nextToken);
+                            _streamUrl = _streamUrl.substring(_nextToken + 1);
+                        }
+                        let _streamOptions = '{}'
+                        if (elem.dataset.streamOptions) {
+                            _streamOptions = elem.dataset.streamOptions
+                        }
+                        if (elem.dataset.streamOptions1) {
+                            _streamOptions = elem.dataset.streamOptions1
+                        }
+                        _streamOptions = processExpression(_streamOptions, varArray)
+                        const [isStreamDeclaration, streamAssignment, streamVariable] = parseDeclaration(_variable);
+                        if (isStreamDeclaration) {
+                            _variable = streamVariable;
+                            varArray.push(streamAssignment)
+                        }
+                        // The variable lives in this scope, or on the component instance
+                        const bare = "((this instanceof $main && !" + isStreamDeclaration + ") || !this.hasOwnProperty('" + _variable + "'))"
+                        controlCode.third.push("    $RekenBase.processStream(" + elemString + ",`" + _streamUrl + "`, " + _streamOptions + ", (js)=>{"
+                            + " const $next = $RekenBase.streamValue(" + bare + " ? " + _variable + " : this." + _variable + ", js" + _streamPath + ");"
+                            + " if (" + bare + ") " + _variable + "=$next; else this." + _variable + "=$next;"
+                            + " this.nextTick()})");
+                        break;
+                    }
                     default: {
                         if (key.startsWith('attr') || (key.startsWith('attr1') && !componentRoot)) {
                             let _attr = lowercaseFirstLetter(key.substring(key.startsWith('attr1')?5:4));
@@ -1214,7 +1398,7 @@ class $RekenBase {
                     _slotElement.parentElement.removeChild(_slotElement)
                 }
                 let instanceAttributes = ['data-ref', 'data-action', 'data-style', 'data-class', 'data-if', 'data-timer', 'data-interval',
-                                            'data-route', 'data-rest', 'data-rest-options', 'data-calc', 'data-var']
+                                            'data-route', 'data-rest', 'data-rest-options', 'data-stream', 'data-stream-options', 'data-calc', 'data-var']
                 for (let attr of elem.getAttributeNames()) { //Copy the attributes
                     if (instanceAttributes.indexOf(attr)>=0) {
                         component.setAttribute(attr+'1', elem.getAttribute(attr))

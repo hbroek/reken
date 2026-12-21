@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<!-- data-stream with a Server-Sent Events url. Every message the server pushes is appended to the changes
+     array, because the variable starts as an array. The callback keeps the last 500 messages. The two selects
+     filter them and the table shows the newest 15 that match, newest first. Every row has the same height,
+     so new rows push the others down smoothly. The Pause button makes the url empty, which closes the stream. -->
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0' >
+    <link rel="stylesheet" href="https://unpkg.com/mvp.css">
+    <link rel="stylesheet" href="../assets/reken.css"/>
+    <title>Reken - live Wikipedia changes with data-stream</title>
+    <style>
+        .dot {
+            display: inline-block;
+            width: 0.8em;
+            height: 0.8em;
+            border-radius: 50%;
+            background: gray;
+        }
+        .reken-stream-open .dot { background: seagreen; }
+        .reken-stream-connecting .dot { background: orange; }
+        .reken-stream-error .dot { background: crimson; }
+        table {
+            width: 100%;
+            table-layout: fixed;
+            display: table;
+        }
+        th, td {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            height: 2.4em;
+            padding-top: 0;
+            padding-bottom: 0;
+        }
+        main table tr, main table th, main table td { text-align: left; }
+        main table th.size, main table td.size { text-align: right; }
+        section.filters {
+            display: flex;
+            justify-content: center;
+            align-items: end;
+            gap: 1em;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Reken - live Wikipedia changes</h1>
+        <source-code sourceurl="document.location.href"></source-code>
+    </header>
+
+    <main>
+        <section>
+            <h2 data-stream="changes:${paused ? '' : 'https://stream.wikimedia.org/v2/stream/recentchange'}" data-stream-options="feed">
+                <span class="dot"></span> <span data-text="${(feed.reken_stream_status || '').replace('reken-stream-', '')}"></span>
+            </h2>
+            <p>Edits made on Wikimedia sites right now, pushed to this page as Server-Sent Events.</p>
+        </section>
+        <section class="filters">
+            <label>Wiki
+                <select data-value="wikiFilter">
+                    <option value="">All wikis</option>
+                    <option>enwiki</option>
+                    <option>commonswiki</option>
+                    <option>wikidatawiki</option>
+                    <option>dewiki</option>
+                    <option>frwiki</option>
+                    <option>eswiki</option>
+                    <option>ruwiki</option>
+                    <option>jawiki</option>
+                </select>
+            </label>
+            <label>Type
+                <select data-value="typeFilter">
+                    <option value="">All types</option>
+                    <option>edit</option>
+                    <option>new</option>
+                    <option>log</option>
+                    <option>categorize</option>
+                </select>
+            </label>
+            <button type="button" data-action="paused = !paused" data-text="${paused ? 'Resume' : 'Pause'}"></button>
+        </section>
+        <section>
+            <table>
+                <colgroup>
+                    <col style="width:9em"><col style="width:8em"><col><col style="width:11em"><col style="width:6em">
+                </colgroup>
+                <thead>
+                    <tr><th>Wiki</th><th>Type</th><th>Page</th><th>User</th><th class="size">Size</th></tr>
+                </thead>
+                <tbody data-for="change:shown">
+                    <tr>
+                        <td data-text="${change.item.wiki}"></td>
+                        <td data-text="${change.item.type}"></td>
+                        <td data-text="${change.item.title}" data-attr-title="${change.item.title}"></td>
+                        <td data-text="${change.item.user}"></td>
+                        <td class="size" data-text="${sizeChange(change.item)}"></td>
+                    </tr>
+                </tbody>
+            </table>
+            <p data-if="shown.length === 0">Waiting for a change that matches...</p>
+        </section>
+        <section>
+            <div><code>data-stream="changes:https://stream.wikimedia.org/..."</code> opens an <code>EventSource</code>.
+                <code>changes</code> starts as an array, so each message is appended. The selects only change which of them
+                the table shows, and an empty url, while paused, closes the stream. No
+                <code>reken.force_calculate()</code> anywhere.</div>
+        </section>
+    </main>
+</body>
+
+<div data-include="includes/demo-lib.html"></div>
+
+<script>
+    let changes = []
+    let paused = false
+    let wikiFilter = ''
+    let typeFilter = ''
+    let shown = []
+    let feed = {
+        // Keep the last 500 messages, runs before a message is added
+        callback: () => { while (changes.length >= 500) changes.shift() }
+    }
+</script>
+<script data-calc>
+    // The newest 15 changes that match both selects, newest first. Runs on every update.
+    shown = changes
+        .filter(change => (!wikiFilter || change.wiki === wikiFilter) && (!typeFilter || change.type === typeFilter))
+        .slice(-15)
+        .reverse()
+</script>
+<script>
+    // The change in page size in bytes. Some kinds of change have no size.
+    function sizeChange(change) {
+        if (!change.length || change.length.old == null || change.length.new == null) return ''
+        const difference = change.length.new - change.length.old
+        return (difference > 0 ? '+' : '') + difference
+    }
+</script>
+<script src="../src/reken.js"></script>
+<script defer data-domain="reken.dev" src="https://analytics.henryvandenbroek.com/js/plausible.js"></script>
+
+</html>

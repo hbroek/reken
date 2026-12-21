@@ -1262,3 +1262,97 @@ Things to know:
 * If the name is not a valid variable name, or the name is already in use as a global, Reken logs a warning with `console.warn` and skips that entry.
 * If a module cannot be loaded, Reken logs the error with `console.error` and still starts. The name of that module is then not defined in the page.
 * A plain `<script>` in the page runs while the page is parsed, before the modules are loaded, so it cannot use them. Use `data-var` to set up values that need a module, for example `data-var="let data = d3.ticks(-2, 2, 200)"`.
+
+
+## 4.23 data-stream
+
+**Syntax:**
+
+**`data-stream`="[variable]:(path):[url]"**
+
+**`data-stream-options`="[options variable]"**
+
+The `data-stream` attribute connects a variable to a source that pushes messages to the page, such as a chat server or a live feed. Every message that arrives is put in the variable and the page is updated. You do not need `reken.force_calculate()`.
+
+The url decides what Reken opens:
+
+* A url that starts with `ws:` or `wss:` opens a **WebSocket**. This connection works both ways.
+* Any other url, `https://...` or a path like `/events`, opens a **Server-Sent Events** stream (`EventSource`). This connection only receives.
+* `ws:/chat` is a WebSocket on the host of the page. Reken uses `wss:` when the page is loaded over `https:`.
+
+**Example:**
+
+```html
+<ul data-for="message:messages" data-stream="messages=[]:wss://echo.websocket.org/" data-stream-options="chat">
+ <li data-text="${message.item}"></li>
+</ul>
+<button data-action="chat.send('hello')">Say hello</button>
+```
+
+**How a message ends up in the variable**
+
+* If the variable starts as an array, each message is appended to it. Otherwise the variable holds the latest message. Reken does not clear an array for you, so remove old entries yourself if the stream is long-lived. See `demo/stream-sse.html`.
+* A message that is valid JSON is parsed, so `{"a":1}` becomes an object and `42` becomes a number. Any other message stays text.
+* An optional path selects a part of each message: `data-stream="name:payload.user.name:wss://example.com/feed"`.
+* Like `data-rest`, the variable can be created for you: `data-stream="price=0:https://example.com/prices"`.
+
+**The url is a template and can change**
+
+The url is a template string, so `wss://example.com/room/${room}` follows the `room` variable. When the url changes, Reken closes the old connection and opens a new one. An empty url closes the stream and keeps it closed: `data-stream="feed:${enabled ? '/feed' : ''}"`.
+
+**Sending messages**
+
+With a WebSocket, the options object gets a `send` function. Text and binary data are sent as they are, anything else is sent as JSON. Messages sent while the connection is still opening, or while it is being reopened, are kept and sent when it is open.
+
+```html
+<button data-action="true:chat.send({user: 'me', text: draft}); draft=''">Send</button>
+```
+
+Remember the `true:` in front of code that contains a colon, as the `{user: 'me'}` object does. Calling `send` on a Server-Sent Events stream logs a warning, those streams only receive. To send data to the server in that case, use `data-rest` with a POST.
+
+**Connection state**
+
+The element with `data-stream` gets one of these classes, and the options object gets the same value in `reken_stream_status`:
+
+| Class | Meaning |
+|---|---|
+| `reken-stream-connecting` | Opening the connection, or trying again |
+| `reken-stream-open` | Connected |
+| `reken-stream-closed` | Closed, or waiting to reconnect |
+| `reken-stream-error` | There was an error. `options.errorMessage` holds the text |
+
+```html
+<span data-text="${chat.reken_stream_status}"></span>
+```
+
+**Reconnecting**
+
+A WebSocket that closes is opened again after 1 second, then after 2, 4 and so on up to 30 seconds. A Server-Sent Events stream is reopened by the browser itself. Set `reconnect: false` in the options to turn this off. A Server-Sent Events stream that the browser has given up on, for example after an HTTP error, is not retried.
+
+**Options**
+
+| Option | Purpose |
+|---|---|
+| `send(data)` | Added by Reken to a WebSocket. Sends a message. |
+| `reconnect` | `false` stops reconnecting |
+| `protocols` | WebSocket only. The sub-protocols to offer, for example `['v1.chat']` |
+| `event` | Server-Sent Events only. The name of the event to listen to. Without it Reken listens to unnamed messages. |
+| `withCredentials` | Server-Sent Events only. Sends cookies to another origin |
+| `reviver(key, value)` | Converts properties of a JSON message, as with `data-rest` |
+| `callback(options, message)` | Runs for every message, before it is put in the variable |
+
+```javascript
+<script>
+ let messages = []
+ let chat = { reconnect: false, protocols: ['v1.chat'] }
+</script>
+```
+
+Things to know:
+
+* A browser cannot set headers on a WebSocket or an `EventSource`. Put a token in the url, or in `protocols` for a WebSocket.
+* Server-Sent Events use GET. A stream that needs a POST, such as many LLM streaming APIs, is not covered. Use an `await` handler with `fetch`, as in `integrations/llama-client.html`.
+* Reken does not close a stream when its element is removed from the page, for example when a `data-for` list gets shorter. Close it by making the url empty.
+* The page is updated once for every message. A very busy stream can be thinned out with the `callback` option.
+
+See `demo/stream-websocket.html` and `demo/stream-sse.html` for working pages.

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>data-stream inside a component</title>
+  <script src="fakes.js"></script>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <ticker-box id="one" symbol="abc"></ticker-box>
+  <ticker-box id="two" symbol="xyz"></ticker-box>
+  <template data-component="ticker-box" data-arg-symbol="none">
+    <div>
+      <span class="out" data-text="${symbol}: ${value}"></span>
+      <i data-stream="value:wss://example.test/ticker/${symbol}"></i>
+      <script>
+        let value = '-'
+      </script>
+    </div>
+  </template>
+  <script src="../../src/reken.js"></script>
+</body>
+</html>

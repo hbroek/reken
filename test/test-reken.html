@@ -4801,6 +4801,270 @@
           expect(page.doc.querySelector('.saves')).to.have.text('1')
         })
       })
+
+      // data-stream: WebSockets and Server-Sent Events. The fixtures load test/stream/fakes.js, which replaces
+      // WebSocket and EventSource, so no server is needed.
+      describe('data-stream with WebSockets', () => {
+        const fixture = () => loadFixture('../stream/websocket.html')
+        const settle = () => wait(60)
+        it('opens a WebSocket for a ws or wss url, once', async () => {
+          const page = await fixture()
+          expect(page.ready, 'rekenready fired').to.be.true
+          const sockets = page.win.socketFor('wss://example.test/latest')
+          expect(sockets, 'sockets').to.have.length(1)
+          page.doc.getElementById('send-text').click()
+          page.doc.getElementById('other-room').click()
+          await settle()
+          expect(page.win.socketFor('wss://example.test/latest'), 'sockets after recalculations').to.have.length(1)
+        })
+        it('shows the latest message in the page without a recalculation call', async () => {
+          const page = await fixture()
+          const socket = page.win.socketFor('wss://example.test/latest')[0]
+          socket.open()
+          socket.receive('hello')
+          await settle()
+          expect(page.doc.getElementById('latest')).to.have.text('hello')
+          socket.receive('again')
+          await settle()
+          expect(page.doc.getElementById('latest')).to.have.text('again')
+          expect(page.win.logged, 'logged').to.have.length(0)
+        })
+        it('creates the variable from a declaration', async () => {
+          const page = await fixture()
+          expect(page.doc.getElementById('declared')).to.have.text('none')
+          const socket = page.win.socketFor('wss://example.test/declared')[0]
+          socket.open()
+          socket.receive('now')
+          await settle()
+          expect(page.doc.getElementById('declared')).to.have.text('now')
+        })
+        it('parses JSON messages and keeps other text as text', async () => {
+          const page = await fixture()
+          const socket = page.win.socketFor('wss://example.test/latest')[0]
+          socket.open()
+          socket.receive('{"a":1}')
+          await settle()
+          expect(page.win.eval('latest')).to.deep.equal({a: 1})
+          socket.receive('plain text')
+          await settle()
+          expect(page.win.eval('latest')).to.equal('plain text')
+        })
+        it('appends to a variable that starts as an array', async () => {
+          const page = await fixture()
+          const socket = page.win.socketFor('wss://example.test/list')[0]
+          socket.open()
+          socket.receive('{"text":"one"}')
+          socket.receive('{"text":"two"}')
+          await settle()
+          const items = [...page.doc.querySelectorAll('#list li')].map(li => li.textContent)
+          expect(items).to.deep.equal(['one', 'two'])
+        })
+        it('selects a path in the message', async () => {
+          const page = await fixture()
+          const socket = page.win.socketFor('wss://example.test/picked')[0]
+          socket.open()
+          socket.receive('{"payload":{"name":"Ann"}}')
+          await settle()
+          expect(page.doc.getElementById('picked')).to.have.text('Ann')
+        })
+        it('evaluates the url as a template and reconnects when it changes', async () => {
+          const page = await fixture()
+          const first = page.win.socketFor('wss://example.test/room/a')
+          expect(first, 'first room').to.have.length(1)
+          first[0].open()
+          page.doc.getElementById('other-room').click()
+          await settle()
+          const second = page.win.socketFor('wss://example.test/room/b')
+          expect(second, 'second room').to.have.length(1)
+          expect(first[0].readyState, 'first socket is closed').to.equal(3)
+          second[0].open()
+          second[0].receive('in b')
+          await settle()
+          expect(page.doc.getElementById('room')).to.have.text('in b')
+        })
+        it('closes the stream when the url becomes empty', async () => {
+          const page = await fixture()
+          const sockets = page.win.socketFor('wss://example.test/toggled')
+          expect(sockets, 'sockets').to.have.length(1)
+          sockets[0].open()
+          page.doc.getElementById('switch-off').click()
+          await settle()
+          expect(sockets[0].readyState, 'closed').to.equal(3)
+          expect(page.doc.getElementById('toggled')).to.have.class('reken-stream-closed')
+          await wait(1300)
+          expect(page.win.socketFor('wss://example.test/toggled'), 'no new socket').to.have.length(1)
+        })
+        it('reports the connection state as a class and in the options', async () => {
+          const page = await fixture()
+          const el = page.doc.getElementById('status')
+          const socket = page.win.socketFor('wss://example.test/status')[0]
+          expect(el).to.have.class('reken-stream-connecting')
+          expect(page.win.eval('statusOptions.reken_stream_status')).to.equal('reken-stream-connecting')
+          socket.open()
+          await settle()
+          expect(el).to.have.class('reken-stream-open')
+          expect(el).to.not.have.class('reken-stream-connecting')
+          expect(page.win.eval('statusOptions.reken_stream_status')).to.equal('reken-stream-open')
+          socket.fail()
+          await settle()
+          expect(el).to.have.class('reken-stream-error')
+          expect(page.win.eval('statusOptions.errorMessage')).to.be.a('string')
+          socket.drop()
+          await settle()
+          expect(el).to.have.class('reken-stream-closed')
+        })
+        it('sends objects as JSON and text as it is, and holds them until the socket is open', async () => {
+          const page = await fixture()
+          const socket = page.win.socketFor('wss://example.test/chat')[0]
+          page.doc.getElementById('send-object').click()
+          await settle()
+          expect(socket.sent, 'nothing sent while connecting').to.have.length(0)
+          socket.open()
+          expect(socket.sent, 'sent when open').to.deep.equal(['{"text":"hi"}'])
+          page.doc.getElementById('send-text').click()
+          await settle()
+          expect(socket.sent).to.deep.equal(['{"text":"hi"}', 'plain'])
+        })
+        it('reconnects after the connection drops', async () => {
+          const page = await fixture()
+          const first = page.win.socketFor('wss://example.test/again')[0]
+          first.open()
+          first.drop()
+          await wait(1300)
+          const all = page.win.socketFor('wss://example.test/again')
+          expect(all, 'sockets').to.have.length(2)
+          all[1].open()
+          all[1].receive('back')
+          await settle()
+          expect(page.win.eval('againValue')).to.equal('back')
+        })
+        it('does not reconnect when reconnect is false', async () => {
+          const page = await fixture()
+          const first = page.win.socketFor('wss://example.test/once')[0]
+          first.open()
+          first.drop()
+          await wait(1300)
+          expect(page.win.socketFor('wss://example.test/once')).to.have.length(1)
+        })
+        it('resolves ws:/path against the page address', async () => {
+          const page = await fixture()
+          const scheme = page.win.location.protocol === 'https:' ? 'wss:' : 'ws:'
+          const expected = scheme + '//' + page.win.location.host + '/live/feed'
+          expect(page.win.fakeSockets.map(s => s.url)).to.include(expected)
+        })
+        it('runs the reviver and the callback for each message', async () => {
+          const page = await fixture()
+          const socket = page.win.socketFor('wss://example.test/revived')[0]
+          socket.open()
+          socket.receive('{"when":"x"}')
+          await settle()
+          expect(page.win.eval('revived.when')).to.equal('date:x')
+          expect(page.win.eval('calls.length')).to.equal(1)
+        })
+        it('passes the protocols option to the WebSocket', async () => {
+          const page = await fixture()
+          const socket = page.win.socketFor('wss://example.test/secure')[0]
+          expect(socket.protocols).to.deep.equal(['v1.chat'])
+        })
+      })
+
+      describe('data-stream with Server-Sent Events', () => {
+        const fixture = () => loadFixture('../stream/sse.html')
+        const settle = () => wait(60)
+        it('uses an EventSource for http and relative urls, and no WebSocket', async () => {
+          const page = await fixture()
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.win.sourceFor('https://example.test/prices'), 'http source').to.have.length(1)
+          expect(page.win.sourceFor('/events/feed'), 'relative source').to.have.length(1)
+          expect(page.win.fakeSockets, 'sockets').to.have.length(0)
+          page.doc.getElementById('send').click()
+          await settle()
+          expect(page.win.sourceFor('https://example.test/prices'), 'still one source').to.have.length(1)
+        })
+        it('shows each message and parses JSON, so 42 is a number', async () => {
+          const page = await fixture()
+          const source = page.win.sourceFor('https://example.test/prices')[0]
+          source.open()
+          source.message('42')
+          await settle()
+          expect(page.doc.getElementById('price')).to.have.text('42')
+          expect(page.win.eval('price')).to.equal(42)
+        })
+        it('appends to a variable that starts as an array', async () => {
+          const page = await fixture()
+          const source = page.win.sourceFor('https://example.test/list')[0]
+          source.open()
+          source.message('{"text":"one"}')
+          source.message('{"text":"two"}')
+          await settle()
+          const items = [...page.doc.querySelectorAll('#list li')].map(li => li.textContent)
+          expect(items).to.deep.equal(['one', 'two'])
+        })
+        it('listens to a named event when the event option is set', async () => {
+          const page = await fixture()
+          const source = page.win.sourceFor('https://example.test/named')[0]
+          source.open()
+          source.message('ignored')
+          source.named('tick', 'tock')
+          await settle()
+          expect(page.doc.getElementById('named')).to.have.text('tock')
+        })
+        it('reports the connection state as a class', async () => {
+          const page = await fixture()
+          const el = page.doc.getElementById('status')
+          const source = page.win.sourceFor('https://example.test/status')[0]
+          expect(el).to.have.class('reken-stream-connecting')
+          source.open()
+          await settle()
+          expect(el).to.have.class('reken-stream-open')
+          source.retry()
+          await settle()
+          expect(el, 'the browser is retrying').to.have.class('reken-stream-connecting')
+          source.fail()
+          await settle()
+          expect(el, 'the browser gave up').to.have.class('reken-stream-error')
+          expect(page.win.eval('statusOptions.reken_stream_status')).to.equal('reken-stream-error')
+        })
+        it('closes the EventSource on an error when reconnect is false', async () => {
+          const page = await fixture()
+          const source = page.win.sourceFor('https://example.test/once')[0]
+          source.open()
+          source.retry()
+          await settle()
+          expect(source.readyState, 'closed').to.equal(2)
+          expect(page.doc.getElementById('once')).to.have.class('reken-stream-error')
+        })
+        it('logs a warning when send is called on an SSE stream', async () => {
+          const page = await fixture()
+          page.doc.getElementById('send').click()
+          await settle()
+          const warnings = page.win.logged.filter(entry => entry.channel === 'warn' && entry.text.includes('Server-Sent'))
+          expect(warnings, 'warnings').to.have.length(1)
+        })
+        it('passes withCredentials to the EventSource', async () => {
+          const page = await fixture()
+          const source = page.win.sourceFor('https://example.test/credentials')[0]
+          expect(source.init && source.init.withCredentials).to.be.true
+        })
+      })
+
+      describe('data-stream in a component', () => {
+        it('gives every instance its own stream and variable', async () => {
+          const page = await loadFixture('../stream/component.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          const abc = page.win.fakeSockets.filter(s => s.url === 'wss://example.test/ticker/abc')
+          const xyz = page.win.fakeSockets.filter(s => s.url === 'wss://example.test/ticker/xyz')
+          expect(abc, 'abc sockets').to.have.length(1)
+          expect(xyz, 'xyz sockets').to.have.length(1)
+          abc[0].open()
+          xyz[0].open()
+          abc[0].receive('1')
+          xyz[0].receive('2')
+          await wait(80)
+          expect(page.doc.querySelector('#one .out')).to.have.text('abc: 1')
+          expect(page.doc.querySelector('#two .out')).to.have.text('xyz: 2')
+        })
+      })
     })
 
     // Run the mocha tests

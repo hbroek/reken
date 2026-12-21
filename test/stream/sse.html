@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>data-stream with Server-Sent Events</title>
+  <script src="fakes.js"></script>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <span id="price" data-text="${price}" data-stream="price:https://example.test/prices"></span>
+  <span id="relative" data-stream="relativeValue:/events/feed"></span>
+  <ul id="list" data-for="m:list" data-stream="list:https://example.test/list">
+    <li data-text="${m.item.text}"></li>
+  </ul>
+  <span id="named" data-text="${named}" data-stream="named:https://example.test/named" data-stream-options="namedOptions"></span>
+  <span id="status" data-stream="statusValue:https://example.test/status" data-stream-options="statusOptions"></span>
+  <span id="once" data-stream="onceValue:https://example.test/once" data-stream-options="onceOptions"></span>
+  <span id="credentials" data-stream="credentialsValue:https://example.test/credentials" data-stream-options="credentialsOptions"></span>
+  <button id="send" data-action="statusOptions.send('hello')">send</button>
+  <script>
+    let price = 0
+    let relativeValue = ''
+    let list = []
+    let named = ''
+    let namedOptions = {event: 'tick'}
+    let statusValue = ''
+    let statusOptions = {}
+    let onceValue = ''
+    let onceOptions = {reconnect: false}
+    let credentialsValue = ''
+    let credentialsOptions = {withCredentials: true}
+    window.sourceFor = (url) => fakeEventSources.filter(s => s.url === url)
+  </script>
+  <script src="../../src/reken.js"></script>
+</body>
+</html>

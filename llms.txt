@@ -1,6 +1,6 @@
 # Reken
 
-> Reken is a dependency-free JavaScript library (MIT license) for building dynamic, data-driven web pages with an "HTML first" approach. You add `data-*` attributes (`data-text`, `data-for`, `data-if`, `data-value`, `data-action`, `data-rest`, `data-route`, `data-component`, `data-import` and more) to ordinary HTML elements and Reken keeps the page in sync with your JavaScript variables. There is no build step, no virtual DOM, no JSX and no setState: you assign to a variable and the page updates. Load it with one script tag at the end of the page.
+> Reken is a dependency-free JavaScript library (MIT license) for building dynamic, data-driven web pages with an "HTML first" approach. You add `data-*` attributes (`data-text`, `data-for`, `data-if`, `data-value`, `data-action`, `data-rest`, `data-route`, `data-component`, `data-import`, `data-stream` for WebSockets and Server-Sent Events, and more) to ordinary HTML elements and Reken keeps the page in sync with your JavaScript variables. There is no build step, no virtual DOM, no JSX and no setState: you assign to a variable and the page updates. Load it with one script tag at the end of the page.
 
 Things worth knowing before writing Reken code:
 
