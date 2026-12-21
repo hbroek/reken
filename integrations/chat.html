@@ -16,6 +16,8 @@
     .reken-stream-connecting .dot { background: orange; }
     .reken-stream-error .dot { background: crimson; }
     .status { font-size: .7em; font-weight: normal; opacity: .7; }
+    .offline { padding: .6em .9em; border-radius: .6em; background: color-mix(in srgb, crimson 15%, transparent); font-size: .85em; margin-bottom: 1em; }
+    .offline code { overflow-wrap: anywhere; }
     .compose { display: flex; gap: .5em; }
     .compose input { flex: 1; min-width: 0; padding: .5em; font: inherit; }
     .compose button { padding: .5em 1em; font: inherit; }
@@ -42,6 +44,10 @@
     <span class="status" data-text="${(chat.reken_stream_status || '').replace('reken-stream-', '')}"></span>
   </h1>
 
+  <div class="offline" data-if="['reken-stream-closed', 'reken-stream-error'].includes(chat.reken_stream_status)">
+    Not connected. This chat needs its server: run <code>python3 integrations/chat-server.py</code>, then open <code>http://localhost:8765/</code>
+  </div>
+
   <div class="compose">
     <input id="name" type="text" placeholder="Your name" autocomplete="off"
       data-value="name" data-on-input="name = e.target.value">
@@ -55,13 +61,15 @@
   </div>
 
   <!-- The server works out its own network address and draws the QR code (/qr.svg). -->
-  <details class="join" open data-rest="info:/info.json">
+  <div data-rest="info:/info.json">
+  <details class="join" open data-if="info.url">
     <summary>Join from another device</summary>
     <div class="code">
       <img src="/qr.svg" alt="QR code with the address of this chat">
       <div>Scan the code, or open<br><a data-attr-href="${info.url}" data-text="${info.url}"></a><br>on the same network.</div>
     </div>
   </details>
+  </div>
 
   <!-- Newest on top. The server sends your own message back too, so it appears when the server has it. -->
   <div class="thread" data-for="message:messages.slice(-50).reverse()">
