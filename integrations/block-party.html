@@ -1,15 +1,24 @@
 <!DOCTYPE html>
+<!-- Block Party, single player or with up to four players.
+
+     Opened as a file or from a web server: single player. Every action is applied on this page.
+     Opened from integrations/block-party-server.py (python3 integrations/block-party-server.py, then http://localhost:8766/): multiplayer.
+     The page asks the server for its address (/info.json), shows a QR code so other devices can join, and
+     opens data-stream="incoming:ws:/game". Every action (place, erase, collect, clear, emote) goes to the server,
+     which numbers the seat of the player and sends it to everybody, in the same order. Every page applies the
+     actions with the same function, so every page ends up with the same board. A player who joins later gets
+     the log of all actions first.
+
+     The first player sits south, the second north, then east and west. Everybody looks at the board from their
+     own side: the camera rig is turned 0, 180, 90 or -90 degrees. -->
 <html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0'>
-    <title>Reken - Block Party (A-Frame)</title>
+    <title>Reken - Block Party (A-Frame, one to four players)</title>
     <script src="https://aframe.io/releases/1.4.0/aframe.min.js"></script>
     <style>
-        /* A Roblox style heads-up display on top of an A-Frame scene.
-           Reken keeps one state (blocks, coins, xp, ...) and renders it twice:
-           as 3D entities in the scene and as the HTML interface around it. */
         html, body { margin: 0; height: 100%; overflow: hidden; background: #8ed1fc; }
         body { font-family: "Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif; font-weight: 800; color: #fff; }
 
@@ -35,6 +44,15 @@
         .xp { height: 14px; margin-top: 6px; background: rgba(255, 255, 255, 0.25); border-radius: 8px; overflow: hidden; border: 2px solid rgba(255, 255, 255, 0.8); }
         .xp .fill { height: 100%; background: linear-gradient(#7cff6b, #2fc21b); transition: width 0.3s; }
 
+        /* In the middle: the QR code to join. It hides when a second player joins, the Invite button brings it back. */
+        .invite { top: 50%; left: 50%; transform: translate(-50%, -50%); width: 190px; text-align: center; font-size: 14px; }
+        .invite img { width: 170px; height: 170px; background: #fff; border-radius: 10px; display: block; margin: 0 auto 6px; }
+        .invite .url { font-size: 12px; overflow-wrap: anywhere; opacity: 0.9; }
+        .invite button { margin-top: 8px; font-size: 13px; padding: 4px 12px; }
+
+        /* Top centre: connection status */
+        .status { top: 14px; left: 50%; transform: translateX(-50%); font-size: 16px; background: rgba(239, 68, 68, 0.9); }
+
         /* Top right: stats and leaderboard */
         .stats { top: 14px; right: 14px; min-width: 200px; }
         .stats .row { display: flex; justify-content: space-between; font-size: 20px; margin-bottom: 4px; }
@@ -44,7 +62,7 @@
         .stats li.me { background: rgba(255, 213, 74, 0.35); }
 
         /* Left: tools */
-        .tools { left: 14px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; }
+        .tools { left: 14px; bottom: 140px; display: flex; flex-direction: column; gap: 10px; }
 
         button {
             font: inherit; color: #fff; cursor: pointer;
@@ -67,13 +85,13 @@
         .slot.selected { border-color: #fff; transform: translateY(-8px) scale(1.12); box-shadow: 0 10px 0 rgba(0, 0, 0, 0.35); }
         .slot span { position: absolute; top: 2px; left: 6px; font-size: 14px; text-shadow: 0 1px 2px #000; }
 
-        /* Bottom left: chat feed */
+        /* Bottom left: activity feed */
         .feed { bottom: 18px; left: 14px; width: 260px; font-size: 14px; background: rgba(35, 38, 48, 0.55); border-radius: 10px; padding: 8px 10px; }
         .feed div { opacity: 0.95; }
         .feed .who { color: #ffd54a; }
 
         /* Top centre: level up toast */
-        .toast-holder { top: 90px; left: 50%; transform: translateX(-50%); }
+        .toast-holder { top: 70px; left: 50%; transform: translateX(-50%); }
         .toast {
             font-size: 32px; padding: 10px 26px; white-space: nowrap; background: #ffb300; color: #3b2a00; border-color: #fff3c4;
             animation: pop 0.35s ease-out;
@@ -82,38 +100,73 @@
 
         .help { bottom: 18px; right: 14px; font-size: 13px; opacity: 0.9; text-align: right; line-height: 1.5; }
         kbd { background: rgba(255, 255, 255, 0.2); border-radius: 5px; padding: 0 6px; }
+
+        /* A phone: smaller panels that do not overlap, and no keyboard hints */
+        @media (max-width: 600px) {
+            .player { min-width: 0; right: 150px; padding: 6px 8px; gap: 8px; }
+            .avatar { width: 38px; height: 38px; }
+            .avatar::before, .avatar::after { top: 12px; width: 5px; height: 8px; }
+            .avatar::before { left: 8px; }
+            .avatar::after { right: 8px; }
+            .player .name { font-size: 14px; }
+            .level { font-size: 11px; padding: 0 5px; margin-left: 4px; }
+            .stats { min-width: 0; width: 125px; padding: 6px 8px; }
+            .stats .row { font-size: 15px; }
+            .stats ol { font-size: 12px; }
+            .stats h3 { font-size: 11px; margin: 6px 0 2px; }
+            .help { display: none; }
+            .slot { width: 46px; height: 46px; }
+            .hotbar { gap: 6px; padding: 8px 10px; }
+            .feed { bottom: 90px; width: 190px; font-size: 12px; }
+            .tools { bottom: 150px; gap: 6px; }
+            .tools button { font-size: 14px; padding: 6px 10px; }
+            .toast { font-size: 22px; padding: 6px 16px; }
+        }
     </style>
 </head>
 
-<body data-on-keydown="handleKey(e)">
+<body data-on-keydown="handleKey(e)" data-rest="info:/info.json?path=${location.pathname}">
 
     <!-- The heads-up display -->
-    <div class="hud">
+    <div class="hud" data-stream="incoming:${multiplayer ? 'ws:/game' : ''}" data-stream-options="net"
+        data-interval="500:Object.keys(bubbles).length>0:expireBubbles()">
         <div class="panel player">
-            <div class="avatar"></div>
+            <div class="avatar" data-style="background:${multiplayer ? seatInfo[mySeat].color : '#ffd54a'}"></div>
             <div style="flex:1">
-                <div class="name">Builder<span class="level" data-text="Lv ${1 + Math.floor(xp / 100)}"></span></div>
+                <div class="name"><span data-text="${nameOf(mySeat)}"></span><span class="level" data-text="Lv ${1 + Math.floor(xp / 100)}"></span></div>
                 <div class="xp"><div class="fill" data-style="width:${xp % 100}%"></div></div>
             </div>
         </div>
 
-        <div class="panel stats" data-interval="1500:true:tickPlayers()">
-            <div class="row"><span>💰 Coins</span><span data-text="${coinCount}"></span></div>
+        <div class="panel invite" data-if="multiplayer && !fullMessage && showInvite && seats.length < 4">
+            <img data-attr-src="${qrSrc}" alt="QR code to join this game">
+            <div>Scan to join, or open</div>
+            <div class="url" data-text="${info.url}"></div>
+            <div data-text="${seats.length} of 4 players"></div>
+            <button type="button" data-action="showInvite=false">Hide</button>
+        </div>
+
+        <div class="panel status" data-if="multiplayer && net.reken_stream_status !== 'reken-stream-open'"
+            data-text="${fullMessage || 'Connecting...'}"></div>
+
+        <div class="panel stats" data-interval="1500:!multiplayer:tickPlayers()">
+            <div class="row"><span>💰 Coins</span><span data-text="${coinsBy[mySeat] || 0}"></span></div>
             <div class="row"><span>🧱 Blocks</span><span data-text="${blocks.length}"></span></div>
             <h3>Leaderboard</h3>
             <ol data-for="p:leaderboard()">
-                <li data-class="me:p.item.name=='You'">
+                <li data-class="me:!!p.item.me">
                     <span data-text="${p.index + 1}. ${p.item.name}"></span>
                     <span data-text="${p.item.score}"></span>
                 </li>
             </ol>
         </div>
 
-        <div class="tools" data-timer="2500:emote!='':emote=''">
+        <div class="tools">
             <button data-class="active:mode=='build'" data-action="mode='build'" type="button">🔨 Build</button>
             <button data-class="active:mode=='erase'" data-action="mode='erase'" type="button">🧽 Erase</button>
-            <button data-action="clearBlocks()" class="danger" type="button">💥 Clear</button>
+            <button data-action="true:act({k: 'clear'})" class="danger" type="button">💥 Clear</button>
             <button data-action="sayHi()" type="button">👋 Emote</button>
+            <button data-if="multiplayer && !fullMessage" data-action="showInvite=!showInvite" type="button">📱 Invite</button>
         </div>
 
         <div class="panel hotbar" data-for="c:palette">
@@ -126,7 +179,7 @@
         </div>
 
         <div class="feed" data-if="feed.length>0" data-for="m:feed">
-            <div><span class="who">Builder</span> <span data-text="${m.item}"></span></div>
+            <div><span class="who" data-text="${m.item.who}"></span> <span data-text="${m.item.text}"></span></div>
         </div>
 
         <div class="toast-holder" data-timer="2500:toast!='':toast=''">
@@ -140,7 +193,9 @@
     </div>
 
     <!-- The 3D scene -->
-    <a-scene vr-mode-ui="enabled: false" cursor="rayOrigin: mouse" raycaster="objects: .clickable">
+    <!-- device-orientation-permission-ui off: the game does not use motion sensors, and on iOS Safari the prompt (and a warning for
+         plain http on a network address) pops up on top of the game, with white text on a white box -->
+    <a-scene vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" cursor="rayOrigin: mouse" raycaster="objects: .clickable">
         <a-sky color="#8ed1fc"></a-sky>
         <a-light type="ambient" color="#ffffff" intensity="0.7"></a-light>
         <a-light type="directional" color="#ffffff" intensity="0.8" position="-3 8 4"></a-light>
@@ -166,24 +221,30 @@
         <a-entity data-for="c:coins">
             <a-entity data-attr-position="${c.item.x} 1.3 ${c.item.z}" animation="property: rotation; to: 0 360 0; loop: true; dur: 1800; easing: linear">
                 <a-cylinder class="clickable" radius="0.32" height="0.07" rotation="90 0 0" color="#ffd54a" material="emissive: #ffb300; emissiveIntensity: 0.6"
-                    data-action="collect(c.item.id)"></a-cylinder>
+                    data-action="collect(c.item.id, c.item.x, c.item.z)"></a-cylinder>
             </a-entity>
         </a-entity>
 
-        <!-- Your character -->
-        <a-entity position="-4.4 0 -4.4" rotation="0 35 0">
-            <a-box position="-0.14 0.35 0" width="0.25" height="0.7" depth="0.3" color="#4caf50"></a-box>
-            <a-box position="0.14 0.35 0" width="0.25" height="0.7" depth="0.3" color="#4caf50"></a-box>
-            <a-box position="0 1.05 0" width="0.55" height="0.7" depth="0.3" color="#1e88e5"></a-box>
-            <a-box position="-0.4 1.05 0" width="0.22" height="0.7" depth="0.25" color="#ffd54a"></a-box>
-            <a-box position="0.4 1.05 0" width="0.22" height="0.7" depth="0.25" color="#ffd54a"></a-box>
-            <a-box position="0 1.62 0" width="0.46" height="0.46" depth="0.46" color="#ffd54a"></a-box>
-            <a-box position="-0.1 1.66 0.235" width="0.06" height="0.1" depth="0.02" color="#222"></a-box>
-            <a-box position="0.1 1.66 0.235" width="0.06" height="0.1" depth="0.02" color="#222"></a-box>
-            <a-text data-attr-value="${emote}" position="0 2.5 0" align="center" width="9" color="#1a1a1a" shader="msdf"></a-text>
+        <!-- A character for every player, standing at the edge of the board on their seat, facing the middle -->
+        <a-entity data-for="p:seatList()">
+            <a-entity data-attr-position="${p.item.x} 0 ${p.item.z}" data-attr-rotation="0 ${p.item.rot} 0">
+                <a-box position="-0.14 0.35 0" width="0.25" height="0.7" depth="0.3" color="#37474f"></a-box>
+                <a-box position="0.14 0.35 0" width="0.25" height="0.7" depth="0.3" color="#37474f"></a-box>
+                <a-box position="0 1.05 0" width="0.55" height="0.7" depth="0.3" data-attr-color="${p.item.color}"></a-box>
+                <a-box position="-0.4 1.05 0" width="0.22" height="0.7" depth="0.25" color="#ffd54a"></a-box>
+                <a-box position="0.4 1.05 0" width="0.22" height="0.7" depth="0.25" color="#ffd54a"></a-box>
+                <a-box position="0 1.62 0" width="0.46" height="0.46" depth="0.46" color="#ffd54a"></a-box>
+                <a-box position="-0.1 1.66 0.235" width="0.06" height="0.1" depth="0.02" color="#222"></a-box>
+                <a-box position="0.1 1.66 0.235" width="0.06" height="0.1" depth="0.02" color="#222"></a-box>
+                <a-text data-attr-value="${p.item.name}" position="0 2.15 0" align="center" width="5" color="#1a1a1a" shader="msdf"></a-text>
+                <a-text data-attr-value="${p.item.text}" position="0 2.6 0" align="center" width="9" color="#1a1a1a" shader="msdf"></a-text>
+            </a-entity>
         </a-entity>
 
-        <a-entity camera wasd-controls="acceleration: 25" position="0 6.5 9" rotation="-35 0 0"></a-entity>
+        <!-- The camera hangs on a rig that is turned to your side of the board -->
+        <a-entity data-attr-rotation="0 ${seatInfo[mySeat].yaw} 0">
+            <a-entity camera wasd-controls="acceleration: 25" position="0 6.5 9" rotation="-35 0 0"></a-entity>
+        </a-entity>
     </a-scene>
 
     <script>
@@ -196,34 +257,64 @@
         ]
         const emotes = ['Hi!', 'LOL', 'GG', '<3', 'Nice!']
 
+        // The four seats around the board. yaw turns the camera to the seat, a character faces the middle.
+        const seatInfo = {
+            s: { name: 'South', color: '#1e88e5', x: 0, z: 4.7, yaw: 0 },
+            n: { name: 'North', color: '#e53935', x: 0, z: -4.7, yaw: 180 },
+            e: { name: 'East', color: '#43a047', x: 4.7, z: 0, yaw: 90 },
+            w: { name: 'West', color: '#8e24aa', x: -4.7, z: 0, yaw: -90 }
+        }
+
         // Tile centres, 8 x 8
         const tiles = []
         for (let z = -3.5; z <= 3.5; z++)
             for (let x = -3.5; x <= 3.5; x++)
                 tiles.push({ x, z })
 
+        // Set by the page, not shared
         let mode = 'build'
         let slot = 0
-        let blocks = [
-            { x: -0.5, y: 0, z: -0.5, color: '#e53935' }, { x: 0.5, y: 0, z: -0.5, color: '#e53935' },
-            { x: -0.5, y: 1, z: -0.5, color: '#fdd835' }, { x: 0.5, y: 1, z: -0.5, color: '#fdd835' }
-        ]
-        let coins = [{ id: 1, x: -2.5, z: 1.5 }, { id: 2, x: 2.5, z: 2.5 }, { id: 3, x: 3.5, z: -2.5 }]
-        let nextCoinId = 4
-        let coinCount = 0
         let xp = 0
         let toast = ''
-        let emote = ''
         let emoteIndex = 0
-        let feed = ['joined the game']
-        let players = [
+        let showInvite = true
+        let info = {}                  // the answer of /info.json, only there when the page comes from the server
+        let multiplayer = false
+        let qrSrc = ''
+        let incoming = {}              // the latest message of the stream. net.callback handles every message.
+        let net = { callback: (options, message) => handleMessage(message) }
+        let fullMessage = ''
+        let mySeat = 's'
+        let seats = ['s']              // the seats that have a player
+        let players = [                // the pretend players of the single player game
             { name: 'Builder_Bob', score: 12 },
             { name: 'xX_Noob_Xx', score: 7 },
             { name: 'CoolKid2012', score: 20 }
         ]
 
-        function say(message) {
-            feed = [...feed.slice(-3), message]
+        // The game itself. It only changes in applyAction, which every page runs in the same order.
+        let blocks, coins, coinSeq, coinsBy, placed, bubbles, feed
+        resetGame()
+
+        function resetGame() {
+            blocks = [
+                { x: -0.5, y: 0, z: -0.5, color: '#e53935' }, { x: 0.5, y: 0, z: -0.5, color: '#e53935' },
+                { x: -0.5, y: 1, z: -0.5, color: '#fdd835' }, { x: 0.5, y: 1, z: -0.5, color: '#fdd835' }
+            ]
+            coins = [{ id: 1, x: -2.5, z: 1.5 }, { id: 2, x: 2.5, z: 2.5 }, { id: 3, x: 3.5, z: -2.5 }]
+            coinSeq = 3
+            coinsBy = {}
+            placed = {}
+            bubbles = {}
+            feed = []
+        }
+
+        function nameOf(seat) {
+            return multiplayer ? seatInfo[seat].name : 'Builder'
+        }
+
+        function say(text, seat = mySeat) {
+            feed = [...feed.slice(-3), { who: nameOf(seat), text }]
         }
 
         // Add xp, announce a new level
@@ -234,44 +325,92 @@
                 toast = 'Level ' + (1 + Math.floor(xp / 100)) + '!'
         }
 
-        // Click on a tile or on a block
-        function tap(x, z) {
-            const stack = blocks.filter(b => b.x === x && b.z === z)
-            if (mode === 'erase') {
+        // An action is {k: 'place', x, z, color}, {k: 'erase', x, z}, {k: 'collect', id, x, z}, {k: 'clear'} or {k: 'emote', text}.
+        // Alone it is applied here. With others it goes to the server and comes back to every page, ours too.
+        function act(action) {
+            if (!multiplayer)
+                applyAction({ ...action, by: mySeat })
+            else if (net.send && !fullMessage)  // a player who was turned away because the game is full does not play
+                net.send({ a: action })
+        }
+
+        // quiet is for the log of a game that was already going when we joined
+        function applyAction(a, quiet = false) {
+            const mine = a.by === mySeat && !quiet
+            if (a.k === 'place') {
+                const stack = blocks.filter(b => b.x === a.x && b.z === a.z)
+                if (stack.length >= 6) {
+                    if (mine) say('that is too high!')
+                    return
+                }
+                blocks = [...blocks, { x: a.x, y: stack.length, z: a.z, color: a.color, by: a.by }]
+                placed[a.by] = (placed[a.by] || 0) + 1
+                if (mine) gain(5)
+                if (!quiet) say('placed a ' + (palette.find(c => c.color === a.color) || { name: 'block' }).name, a.by)
+            } else if (a.k === 'erase') {
+                const stack = blocks.filter(b => b.x === a.x && b.z === a.z)
                 if (stack.length === 0)
                     return
                 const top = stack[stack.length - 1]
                 blocks = blocks.filter(b => b !== top)
-                say('removed a block')
-                return
+                if (!quiet) say('removed a block', a.by)
+            } else if (a.k === 'collect') {
+                const coin = coins.find(c => c.id === a.id)
+                if (!coin)
+                    return  // somebody was first
+                coins = [...coins.filter(c => c !== coin), { id: ++coinSeq, x: a.x, z: a.z }]
+                coinsBy[a.by] = (coinsBy[a.by] || 0) + 1
+                if (mine) gain(20)
+                if (!quiet) say('found a coin', a.by)
+            } else if (a.k === 'clear') {
+                blocks = []
+                if (!quiet) say('cleared the baseplate', a.by)
+            } else if (a.k === 'emote') {
+                bubbles[a.by] = { text: a.text, until: Date.now() + 2500 }
             }
-            if (stack.length >= 6) {
-                say('that is too high!')
-                return
-            }
-            blocks = [...blocks, { x, y: stack.length, z, color: palette[slot].color }]
-            gain(5)
-            say('placed a ' + palette[slot].name)
         }
 
+        // What the server sends: welcome (your seat and the log), seats, act, full
+        function handleMessage(m) {
+            if (m.t === 'welcome') {
+                resetGame()
+                mySeat = m.seat
+                m.log.forEach(a => applyAction(a, true))
+                say('joined the game')
+            } else if (m.t === 'seats') {
+                if (seats.length === 1 && m.seats.length > 1)
+                    showInvite = false
+                seats = m.seats
+            } else if (m.t === 'act') {
+                applyAction(m.a)
+            } else if (m.t === 'full') {
+                fullMessage = 'This game is full (4 players)'
+                net.reconnect = false
+            }
+        }
+
+        // Click on a tile or on a block
+        function tap(x, z) {
+            if (mode === 'erase')
+                act({ k: 'erase', x, z })
+            else
+                act({ k: 'place', x, z, color: palette[slot].color })
+        }
+
+        // A coin comes back on a random tile. The tile is part of the action, so every page puts it in the same place.
         function collect(id) {
-            const coin = coins.find(c => c.id === id)
-            if (!coin)
-                return
             const tile = tiles[Math.floor(Math.random() * tiles.length)]
-            coins = [...coins.filter(c => c !== coin), { id: nextCoinId++, x: tile.x, z: tile.z }]
-            coinCount++
-            gain(20)
-            say('found a coin')
-        }
-
-        function clearBlocks() {
-            blocks = []
-            say('cleared the baseplate')
+            act({ k: 'collect', id, x: tile.x, z: tile.z })
         }
 
         function sayHi() {
-            emote = emotes[emoteIndex++ % emotes.length]
+            act({ k: 'emote', text: emotes[emoteIndex++ % emotes.length] })
+        }
+
+        function expireBubbles() {
+            for (const seat in bubbles)
+                if (bubbles[seat].until < Date.now())
+                    delete bubbles[seat]
         }
 
         function handleKey(e) {
@@ -285,14 +424,35 @@
             }
         }
 
-        // The other players score a little every now and then
+        // The pretend players of the single player game score a little every now and then
         function tickPlayers() {
             players = players.map(p => Math.random() < 0.6 ? { ...p, score: p.score + 1 + Math.floor(Math.random() * 4) } : p)
         }
 
-        function leaderboard() {
-            return [...players, { name: 'You', score: coinCount * 10 + blocks.length }].sort((a, b) => b.score - a.score)
+        function scoreOf(seat) {
+            return (coinsBy[seat] || 0) * 10 + (placed[seat] || 0)
         }
+
+        function leaderboard() {
+            const list = multiplayer
+                ? seats.map(s => ({ name: nameOf(s), score: scoreOf(s), me: s === mySeat }))
+                : [...players, { name: 'You', score: scoreOf(mySeat), me: true }]
+            return list.sort((a, b) => b.score - a.score)
+        }
+
+        // The characters: everybody who sits at the board, with what they say
+        function seatList() {
+            return (multiplayer ? seats : ['s']).map(s => ({
+                ...seatInfo[s], name: nameOf(s), rot: seatInfo[s].yaw + 180, text: bubbles[s] ? bubbles[s].text : ''
+            }))
+        }
+    </script>
+
+    <!-- Multiplayer is on when the server answered /info.json. The stream opens when its url is not empty.
+         It runs on every update, so it comes after the script that declares the variables. -->
+    <script data-calc>
+        multiplayer = !!info.url
+        qrSrc = multiplayer ? '/qr.svg?path=' + encodeURIComponent(location.pathname) : ''
     </script>
 </body>
 <script src="../src/reken.js"></script>
