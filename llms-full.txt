@@ -1,4 +1,4 @@
-# Reken, compressed handbook for LLMs (v0.12.0.0)
+# Reken, compressed handbook for LLMs (v0.13.0.0)
 
 Reken is a dependency-free JavaScript library (MIT license) for building dynamic web pages from plain HTML, CSS and a little JavaScript. You add `data-*` attributes to normal HTML elements. Reken keeps the page in sync with your variables. There is no build step, no virtual DOM, no JSX and no component framework to learn. Reken works on the live DOM and only touches nodes whose value changed. Works in modern browsers (ES6+, no IE). Author: Henry van den Broek. Source: https://github.com/hbroek/reken . Website, demos and REPL: https://www.reken.dev
 
@@ -32,7 +32,7 @@ Minimal page:
 
 ## Installing
 
-- CDN (latest): `https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js`. A specific version can be pinned with `@0.12.0.0` (version tags are `v0.12.0.0` style).
+- CDN (latest): `https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js`. A specific version can be pinned with `@0.13.0.0` (version tags are `v0.13.0.0` style).
 - Or download `dist/reken.min.js` from the repository and serve it yourself.
 - Optional stylesheet used by the demos: `assets/reken.css` (a thin layer on top of mvp.css).
 - `reken.version` holds the version string.
