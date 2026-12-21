@@ -399,10 +399,19 @@
       <button id="c8_2" type="button" data-action="class82=!class82">Click to toggle class82</button>
     </div>
 
+    <div id="c9" data-class="class9:c9obj.flag">
+      Hello class9, the flag is not set
+      <button id="c9_1" type="button" data-action="c9count++">Recalculate</button>
+      <button id="c9_2" type="button" data-action="c9obj.flag=true">Set the flag</button>
+      <button id="c9_3" type="button" data-action="delete c9obj.flag">Remove the flag</button>
+    </div>
+
   </section>
   <hr>
 
   <script>
+    let c9obj = {};
+    let c9count = 0;
     let if0 = false;
     let if1 = true;
     let if2 = true;
@@ -2403,6 +2412,23 @@
         await nextTick();
         expect($('c8')).to.have.class('class81');
         expect($('c8')).to.not.have.class('class82');
+      })
+      it('class stays off while its expression is undefined, over repeated recalculations', async function () {
+        expect($('c9')).not.to.have.class('class9');
+        for (let i = 0; i < 3; i++) {
+          $('c9_1').click();
+          await nextTick();
+          expect($('c9'), 'recalculation ' + i).not.to.have.class('class9');
+        }
+        $('c9_2').click();
+        await nextTick();
+        expect($('c9')).to.have.class('class9');
+        $('c9_1').click();
+        await nextTick();
+        expect($('c9'), 'stays on while the flag is true').to.have.class('class9');
+        $('c9_3').click();
+        await nextTick();
+        expect($('c9'), 'off again when the flag is removed').not.to.have.class('class9');
       })
 
 

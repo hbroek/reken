@@ -689,7 +689,7 @@ class $RekenBase {
                                 _class = newExpr;
                             _expr = newExpr
 
-                            controlCode.third.push(elemString + ".classList.toggle('" + _class + "', " + _expr + ")");
+                            controlCode.third.push(elemString + ".classList.toggle('" + _class + "', !!(" + _expr + "))");
                         }
                         break;
 
@@ -751,9 +751,9 @@ class $RekenBase {
 
                             if (_class || _routeClass) {
                                 if (_class)
-                                    controlCode.third.push(elemString + ".classList.toggle('" + _class + "', " + _expr + ")");
+                                    controlCode.third.push(elemString + ".classList.toggle('" + _class + "', !!(" + _expr + "))");
                                 if (_routeClass)
-                                    controlCode.third.push(elemString + ".classList.toggle('" + _routeClass + "', " + _routeExpr + ")");
+                                    controlCode.third.push(elemString + ".classList.toggle('" + _routeClass + "', !!(" + _routeExpr + "))");
                             }
                             else {
                                 controlCode.third.push("if ("+elemString + ".style.display != 'none')"+ elemString + ".$save_display = " + elemString + ".style.display");
