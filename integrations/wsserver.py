@@ -274,8 +274,10 @@ def serve(pages, sockets, port, title):
                 page = '/'
 
             if path in sockets and headers.get('upgrade', '').lower() == 'websocket':
-                origin = urlsplit(headers.get('origin', '')).netloc
-                if origin and origin != headers.get('host'):  # a page from another site, it is not ours
+                origin = urlsplit(headers['origin']) if 'origin' in headers else None
+                if origin and (origin.scheme not in ('http', 'https')
+                               or origin.netloc.lower() != headers.get('host', '').lower()):
+                    # a page from another site (or "null"), it is not ours; no Origin at all is a script, let it in
                     writer.write(b'HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
                     await writer.drain()
                     return
