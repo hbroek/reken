@@ -2122,14 +2122,9 @@ class $RekenBase {
             buildClasses(false, document.body.parentElement, "_r", "_r", undefined, definition, setup, controller, [], styles, [], [], '', refArray, [])
 
             if (styles.length>0) {
-                const headElem = document.querySelector('head');
-                if (headElem == null) {
-                    headElem = document.createElement('head');
-                    document.body.parentElement.insertBefore(headElem, document.body)
-                }
                 const styleElem = document.createElement('style');
                 styleElem.textContent = styles.join('\n')
-                headElem.appendChild(styleElem);
+                document.head.appendChild(styleElem);
             }
 
             definition.push("let $mainInstance = $main.createInstance(document.body.parentElement)")
