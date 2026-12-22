@@ -678,11 +678,10 @@ class $RekenBase {
             else {
                 if (keys.indexOf('component')>=0) {                
                     let filteredKeys = ['component']
+                    const instancePrefixes = ['arg', 'bind', 'action1', 'style1', 'class1', 'if1', 'on1', 'attr1', 'timer1', 'interval1', 'route1',
+                        'rest1', 'rest-options1', 'stream1', 'calc1', 'ref1', 'var1']
                     for (let key of keys) {
-                        if (key.startsWith('arg') || key.startsWith('bind') || key.startsWith('action1') || key.startsWith('style1')
-                            || key.startsWith('class1') || key.startsWith('if1') || key.startsWith('on1') || key.startsWith('attr1')
-                            || key.startsWith('timer1') || key.startsWith('interval1') || key.startsWith('route1') 
-                            || key.startsWith('rest1') || key.startsWith('rest-options1') || key.startsWith('stream1') || key.startsWith('calc1') || key.startsWith('ref1') || key.startsWith('var1'))
+                        if (instancePrefixes.some(prefix => key.startsWith(prefix)))
                             filteredKeys.push(key)
                     }
                     keys = filteredKeys;
@@ -704,6 +703,12 @@ class $RekenBase {
             let indent = "    "
             for (let key of orderedKeys) {
                 let value = elem.dataset[key];
+                // The "1" attributes are those of a component instance, they do what the attribute without the 1 does, but not on the component root
+                if (/^(ref|style|class|route|if|action|timer|interval|calc|var|rest|stream)1$/.test(key)) {
+                    if (componentRoot)
+                        continue;
+                    key = key.slice(0, -1)
+                }
                 let transformerFunctionReference = ""
 
 
@@ -711,11 +716,6 @@ class $RekenBase {
                     elemString = "document.getElementById('"+elem.id+"')"
 
                 switch (key) {
-                    case "ref1": {
-                        if (componentRoot)
-                            break;
-                    }
-
                     case "ref":
                         if (typeof topForString !== 'undefined') {
                             value = processExpression(value, varArray)
@@ -806,18 +806,10 @@ class $RekenBase {
                             "refs" : refArray
                         })
                         break;
-                    case "style1": {
-                        if (componentRoot)
-                            break;
-                    }    
                     case "style":
                         controlCode.third.push("$v=`" + value + "`;if (" + elemString + ".getAttribute('style') !== $v) " + elemString + ".setAttribute('style',  $v)"); // Update DOM element with HTML Element from template string if different
                         break;
 
-                    case "class1": {
-                        if (componentRoot)
-                            break;
-                    }    
                     case "class":
                         const classPairs = value.split(';')
                         for (const classPair of classPairs) {
@@ -838,10 +830,6 @@ class $RekenBase {
                         }
                         break;
 
-                    case "route1": {
-                        if (componentRoot)
-                            break;
-                    }    
                     case "route":
                         {
                             let [_expr, _class] = parseIfExpression(value);
@@ -878,10 +866,6 @@ class $RekenBase {
 
                         // Notice we drop into the if case to process the routing expression
 
-                        case "if1": {
-                            if (componentRoot)
-                                break;
-                        }
                         case "if":
                         {
                             let [_expr, _class] = parseIfExpression(value);
@@ -911,10 +895,6 @@ class $RekenBase {
                             }                    
                         }
                         break;
-                    case "action1": {
-                        if (componentRoot)
-                            break;
-                    }
                     case "action": {
                         let eventName = "click";
                         let eventId = uniqueID(eventName);
@@ -941,10 +921,6 @@ class $RekenBase {
                     }
                     break;
                     
-                    case "timer1": {
-                        if (componentRoot)
-                            break;
-                    }
                     case "timer": {
                         const valueArray = value.split(':');
                         let [delay, condition] = valueArray;
@@ -979,10 +955,6 @@ class $RekenBase {
                     }
                     break;
 
-                    case "interval1": {
-                        if (componentRoot)
-                            break;
-                    }
                     case "interval": {
                         const valueArray = value.split(':');
                         let [interval, condition] = valueArray;
@@ -1078,10 +1050,6 @@ class $RekenBase {
                         }
                         break;
 
-                    case "calc1": {
-                        if (componentRoot)
-                            break;
-                    }
                     case "calc":
                         if (elem.tagName === 'SCRIPT')
                             controlCode.second.push(indent+elem.textContent.trim());
@@ -1089,10 +1057,6 @@ class $RekenBase {
                             controlCode.third.push("elem = "+ elemString + ";" + value + ";"); // Update DOM element with HTML Element from template string if different
                         break;
 
-                    case "var1": {
-                            if (componentRoot)
-                                break;
-                        }
                     case "var":
                             let declarations = value.trim().split(';');
                             let newDeclarations = [];
@@ -1207,10 +1171,6 @@ class $RekenBase {
                         controlCode.third.push('    }')
                         break;
 
-                    case "rest1": {
-                            if (componentRoot)
-                                break;
-                        }
                     case "rest": {
                         let _array = value.substring(0, value.indexOf(':'));
                         let _url = value.substring(value.indexOf(':') + 1);
@@ -1241,10 +1201,6 @@ class $RekenBase {
                         controlCode.third.push("    $RekenBase.processRestCall(" + elemString + ",`" + _url + "`, "+options+", (js)=>{"+ " if ((this instanceof $main && !"+isDeclaration+") || !this.hasOwnProperty('"+_array+"')) " + _array + "=js" + path + "; else this." + _array + "=js" + path +";$mainInstance.controller({})})");
                         break;
                     }
-                    case "stream1": {
-                            if (componentRoot)
-                                break;
-                        }
                     case "stream": {
                         // variable:url or variable:path:url, like data-rest
                         let _variable = value.substring(0, value.indexOf(':'));
