@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<!-- A live price chart with D3 and data-stream. data-stream opens the WebSocket of a public market data feed (Coinbase, no signup),
+     a feed.callback keeps the prices in a list, and a component draws the list with d3: the scales, the axes and the line.
+     d3 is loaded with data-import, Reken starts when it is there. Prices only, nothing here trades. -->
+<html lang="en" data-import="d3:https://cdn.jsdelivr.net/npm/d3@7/+esm">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/mvp.css">
+    <link rel="stylesheet" href="../assets/reken.css"/>
+    <title>Reken - a live chart with D3 and data-stream</title>
+    <style>
+        .dot { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; background: gray; }
+        .reken-stream-open .dot { background: seagreen; }
+        .reken-stream-connecting .dot { background: orange; }
+        .reken-stream-error .dot { background: crimson; }
+        main section.ticker { display: block; max-width: 44em; margin: 0 auto; }
+        .controls { display: flex; gap: 0.5em; align-items: center; }
+        .controls select, .controls button { margin: 0; }
+        .price { font-size: 2em; font-weight: bold; margin: 0.3em 0 0 0; }
+        .change { color: var(--color-text-secondary); }
+        .change.up { color: seagreen; }
+        .change.down { color: crimson; }
+        .chart { width: 100%; height: auto; color: var(--color-text); border: 1px solid var(--color-bg-secondary); border-radius: 0.5em; margin-bottom: 1em; }
+        .chart .line { color: var(--color-link); }
+        .waiting { text-align: center; color: var(--color-text-secondary); padding: 5em 0; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Reken - live prices with D3</h1>
+    </header>
+
+    <main>
+        <section class="ticker">
+            <h2 data-stream="latest:wss://ws-feed.exchange.coinbase.com" data-stream-options="feed">
+                <span class="dot"></span> <span data-text="${(feed.reken_stream_status || '').replace('reken-stream-', '')}"></span>
+            </h2>
+            <div class="controls">
+                <select data-value="product" data-for="p:products">
+                    <option data-text="${p.item}"></option>
+                </select>
+                <button type="button" data-action="paused = !paused" data-text="${paused ? 'Resume' : 'Pause'}"></button>
+            </div>
+            <p class="price"><span data-text="${money(lastPrice)}"></span>
+                <span class="change" data-class="up:change > 0;down:change < 0" data-text="${percent(change)}"></span></p>
+
+            <div class="waiting" data-if="shown.length < 2">Waiting for prices...</div>
+            <price-chart data-if="shown.length >= 2" dataset="shown"></price-chart>
+        </section>
+        <section>
+            <div><code>data-stream</code> receives the prices, <code>feed.callback</code> keeps the last 1500 of them. The
+                <code>price-chart</code> component below it is the same as in the <a href="d3.html">d3 example</a>: its
+                <code>data-calc</code> script makes the d3 scales, axes and line, and Reken draws the SVG from them.</div>
+        </section>
+    </main>
+</body>
+
+<template data-component="price-chart"
+    data-arg-dataset
+    data-arg-width="640"
+    data-arg-height="300"
+    data-arg-margin_top="20"
+    data-arg-margin_right="20"
+    data-arg-margin_bottom="30"
+    data-arg-margin_left="60"
+>
+    <script>
+        let gx
+        let gy
+    </script>
+    <script data-calc>
+        let x = d3.scaleTime(d3.extent(dataset, d => d.time), [margin_left, width - margin_right]);
+        let y = d3.scaleLinear(d3.extent(dataset, d => d.price), [height - margin_bottom, margin_top]).nice();
+        let line = d3.line(d => x(d.time), d => y(d.price));
+        d3.select(gy).call(d3.axisLeft(y).ticks(5));
+        d3.select(gx).call(d3.axisBottom(x).ticks(5).tickFormat(d3.timeFormat('%H:%M:%S')));
+    </script>
+
+    <!-- viewBox is written out: an attribute name from data-attr- is lower case and SVG needs viewBox. Keep it equal to width and height. -->
+    <svg class="chart" viewBox="0 0 640 300">
+        <g data-ref="gx" data-attr-transform="translate(0,${height - margin_bottom})" />
+        <g data-ref="gy" data-attr-transform="translate(${margin_left},0)" />
+        <path class="line" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" data-attr-d="${line(dataset)}" />
+    </svg>
+</template>
+
+<script>
+    let products = ['BTC-USD', 'ETH-USD', 'SOL-USD']
+    let product = 'BTC-USD'
+    let paused = false
+    let subscribed = false
+    let latest = {}
+    let series = []      // every price: {product, price, time}
+    let feed = {callback: collect}
+    let shown = []       // the prices of the chosen product
+    let lastPrice = 0, change = 0
+
+    // Called for every message of the stream, before it is stored in latest
+    function collect(options, message) {
+        if (message.type !== 'ticker' || paused || !message.price) return
+        series = series.concat({product: message.product_id, price: Number(message.price), time: new Date(message.time)}).slice(-1500)
+    }
+
+    function money(value) {
+        return value.toLocaleString(undefined, {style: 'currency', currency: 'USD'})
+    }
+
+    function percent(value) {
+        return (value > 0 ? '+' : '') + (value * 100).toFixed(2) + '%'
+    }
+</script>
+<script data-calc>
+    // Subscribe once the socket is open, and again after the stream reconnected
+    if (feed.reken_stream_status === 'reken-stream-open') {
+        if (!subscribed) {
+            subscribed = true
+            feed.send({type: 'subscribe', product_ids: products, channels: ['ticker']})
+        }
+    }
+    else
+        subscribed = false
+    shown = series.filter(p => p.product === product).slice(-200)
+    lastPrice = shown.length ? shown[shown.length - 1].price : 0
+    change = shown.length ? (lastPrice - shown[0].price) / shown[0].price : 0
+</script>
+<script src="../src/reken.js" defer></script>
+</html>

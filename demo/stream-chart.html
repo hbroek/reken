@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<!-- data-stream with a public WebSocket (Coinbase market data, no signup). The page subscribes to the ticker of three
+     products, every price is added to a list and the line is the points of an SVG polyline that is calculated from it.
+     The connection is opened by data-stream, a feed.callback puts the prices in the list, data-calc subscribes once the
+     connection is open (again after a reconnect) and works out the line. -->
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0' >
+    <link rel="stylesheet" href="https://unpkg.com/mvp.css">
+    <link rel="stylesheet" href="../assets/reken.css"/>
+    <title>Reken - a live line chart with data-stream</title>
+    <style>
+        .dot {
+            display: inline-block;
+            width: 0.8em;
+            height: 0.8em;
+            border-radius: 50%;
+            background: gray;
+        }
+        .reken-stream-open .dot { background: seagreen; }
+        .reken-stream-connecting .dot { background: orange; }
+        .reken-stream-error .dot { background: crimson; }
+
+        main section.ticker {
+            display: block;
+            max-width: 40em;
+            margin: 0 auto;
+        }
+        .controls {
+            display: flex;
+            gap: 0.5em;
+            align-items: center;
+        }
+        .controls select, .controls button {
+            margin: 0;
+        }
+        .price {
+            font-size: 2em;
+            font-weight: bold;
+            margin: 0.3em 0 0 0;
+        }
+        .change { color: var(--color-text-secondary); }
+        .change.up { color: seagreen; }
+        .change.down { color: crimson; }
+        .chart {
+            width: 100%;
+            height: auto;
+            color: var(--color-link);
+            border: 1px solid var(--color-bg-secondary);
+            border-radius: 0.5em;
+            margin-bottom: 1em;
+        }
+        .chart text {
+            fill: var(--color-text-secondary);
+            font-size: 12px;
+        }
+        .waiting {
+            text-align: center;
+            color: var(--color-text-secondary);
+            padding: 5em 0;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Reken - live prices</h1>
+        <source-code sourceurl="document.location.href"></source-code>
+    </header>
+
+    <main>
+        <section class="ticker">
+            <h2 data-stream="latest:wss://ws-feed.exchange.coinbase.com" data-stream-options="feed">
+                <span class="dot"></span> <span data-text="${(feed.reken_stream_status || '').replace('reken-stream-', '')}"></span>
+            </h2>
+            <div class="controls">
+                <select data-value="product" data-for="p:products">
+                    <option data-text="${p.item}"></option>
+                </select>
+                <button type="button" data-action="paused = !paused" data-text="${paused ? 'Resume' : 'Pause'}"></button>
+            </div>
+            <p class="price"><span data-text="${money(lastPrice)}"></span>
+                <span class="change" data-class="up:change > 0;down:change < 0" data-text="${percent(change)}"></span></p>
+
+            <div class="waiting" data-if="shown.length < 2">Waiting for prices...</div>
+            <svg class="chart" viewBox="0 0 640 260" data-if="shown.length >= 2">
+                <polyline fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" data-attr-points="${points}"></polyline>
+                <text x="6" y="14" data-text="${money(high)}"></text>
+                <text x="6" y="254" data-text="${money(low)}"></text>
+            </svg>
+        </section>
+        <section>
+            <div><code>data-stream="latest:wss://ws-feed.exchange.coinbase.com"</code> opens the WebSocket of a public market data feed.
+                <code>feed.send(...)</code> subscribes to the ticker, <code>feed.callback</code> is called for every message,
+                it keeps the last 1500 prices. The line is an SVG <code>polyline</code>, its <code>points</code> are calculated in
+                <code>data-calc</code>. Prices only, nothing here trades.</div>
+        </section>
+    </main>
+</body>
+
+<div data-include="includes/demo-lib.html"></div>
+
+<script>
+    let products = ['BTC-USD', 'ETH-USD', 'SOL-USD']
+    let product = 'BTC-USD'
+    let paused = false
+    let subscribed = false
+    let latest = {}
+    let series = []      // every price: {product, price, time}
+    let feed = {callback: collect}
+    let shown = []       // the prices of the chosen product
+    let points = ''
+    let high = 0, low = 0, lastPrice = 0, change = 0
+
+    // Called for every message of the stream, before it is stored in latest
+    function collect(options, message) {
+        if (message.type !== 'ticker' || paused || !message.price) return
+        series = series.concat({product: message.product_id, price: Number(message.price), time: Date.parse(message.time)}).slice(-1500)
+    }
+
+    function layout() {
+        shown = series.filter(p => p.product === product).slice(-200)
+        if (shown.length === 0) {
+            points = ''
+            high = low = lastPrice = change = 0
+            return
+        }
+        const prices = shown.map(p => p.price)
+        high = Math.max(...prices)
+        low = Math.min(...prices)
+        lastPrice = prices[prices.length - 1]
+        change = (lastPrice - prices[0]) / prices[0]
+        const range = (high - low) || 1
+        points = shown.map((p, i) => (i / Math.max(shown.length - 1, 1) * 640).toFixed(1) + ',' + (230 - (p.price - low) / range * 200).toFixed(1)).join(' ')
+    }
+
+    function money(value) {
+        return value.toLocaleString(undefined, {style: 'currency', currency: 'USD'})
+    }
+
+    function percent(value) {
+        return (value > 0 ? '+' : '') + (value * 100).toFixed(2) + '%'
+    }
+</script>
+<script data-calc>
+    // Subscribe once the socket is open, and again after the stream reconnected
+    if (feed.reken_stream_status === 'reken-stream-open') {
+        if (!subscribed) {
+            subscribed = true
+            feed.send({type: 'subscribe', product_ids: products, channels: ['ticker']})
+        }
+    }
+    else
+        subscribed = false
+    layout()
+</script>
+<script src="../src/reken.js"></script>
+<script defer data-domain="reken.dev" src="https://analytics.henryvandenbroek.com/js/plausible.js"></script>
+
+</html>
