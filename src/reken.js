@@ -824,10 +824,13 @@ class $RekenBase {
 
                     case "class":
                         const classPairs = value.split(';')
-                        for (const classPair of classPairs) {
+                        for (let classPair of classPairs) {
+                            classPair = classPair.trim()
+                            if (classPair === '')
+                                continue // A trailing semicolon
                             let _class, _expr;
                             if (classPair.indexOf(':') >= 0) {
-                                _class = classPair.substring(0, classPair.indexOf(':'));
+                                _class = classPair.substring(0, classPair.indexOf(':')).trim();
                                 _expr = classPair.substring(classPair.indexOf(':') + 1);
                             }
                             else {

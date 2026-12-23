@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>data-class with spaces around the pairs</title>
+  <script>
+    window.logged = []
+    for (const channel of ["log", "error", "warn"]) {
+      const original = console[channel]
+      console[channel] = (...args) => {
+        window.logged.push({channel, text: args.map(String).join(" ")})
+        original.apply(console, args)
+      }
+    }
+  </script>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <ul>
+    <li id="after" data-class="done:isDone; late:days>7">after the semicolon</li>
+    <li id="around" data-class="done : isDone ; late : days>7">around the colon and the semicolon</li>
+    <li id="trailing" data-class="done:isDone;">trailing semicolon</li>
+    <li id="shorthand" data-class="isDone; isLate">shorthand names</li>
+  </ul>
+  <p id="unrelated" data-text="${days}"></p>
+  <script>
+    let isDone = true, isLate = true, days = 9
+  </script>
+  <script src="../../src/reken.js"></script>
+</body>
+</html>

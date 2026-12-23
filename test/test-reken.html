@@ -5119,6 +5119,23 @@
           expect(text).to.not.match(/Identifier 'e' has already been declared/)
         })
       })
+      describe('data-class with spaces', () => {
+        it('accepts a space after the semicolon, around the colon and a trailing semicolon', async () => {
+          const page = await loadFixture('data-class-spaces.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          for (const id of ['after', 'around']) {
+            const classes = [...page.doc.getElementById(id).classList]
+            expect(classes, id).to.have.members(['done', 'late'])
+          }
+          expect([...page.doc.getElementById('trailing').classList]).to.have.members(['done'])
+          expect([...page.doc.getElementById('shorthand').classList]).to.have.members(['isDone', 'isLate'])
+        })
+        it('logs nothing and keeps the rest of the page updating', async () => {
+          const page = await loadFixture('data-class-spaces.html')
+          expect(page.win.logged, 'logged').to.have.length(0)
+          expect(page.doc.getElementById('unrelated')).to.have.text('9')
+        })
+      })
     })
 
     // Run the mocha tests
