@@ -1,4 +1,4 @@
-# Reken, compressed handbook for LLMs (v0.13.0.0)
+# Reken, compressed handbook for LLMs (v0.14.0)
 
 Reken is a dependency-free JavaScript library (MIT license) for building dynamic web pages from plain HTML, CSS and a little JavaScript. You add `data-*` attributes to normal HTML elements. Reken keeps the page in sync with your variables. There is no build step, no virtual DOM, no JSX and no component framework to learn. Reken works on the live DOM and only touches nodes whose value changed. Works in modern browsers (ES6+, no IE). Author: Henry van den Broek. Source: https://github.com/hbroek/reken . Website, demos and REPL: https://www.reken.dev
 
@@ -32,8 +32,9 @@ Minimal page:
 
 ## Installing
 
-- CDN (latest): `https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js`. A specific version can be pinned with `@0.13.0.0` (version tags are `v0.13.0.0` style).
+- CDN: `https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js`. A specific version can be pinned with `@0.14.0` (versions have three digits, the tags look like `v0.14.0`). `reken.version` tells which build runs.
 - Or download `dist/reken.min.js` from the repository and serve it yourself.
+- Which file: `dist/reken.min.js` is the whole library as a classic script (it includes `await` in handlers, `data-import` and `data-stream`; there is no separate async build). `dist/reken.mjs` is a small ES module that loads `reken.min.js` and exports `reken` (cross-origin imports work from reken.dev and jsDelivr). `src/` holds the readable source.
 - Optional stylesheet used by the demos: `assets/reken.css` (a thin layer on top of mvp.css).
 - `reken.version` holds the version string.
 
@@ -91,6 +92,8 @@ Put `data-for` on the PARENT. Its children are repeated.
 | `data-for="x:list"` | once per item (any iterable) |
 | `data-for="x:list:3"` | for the first 3 items |
 | `data-for="x:list:start:end"` | from `start` up to, not including, `end` |
+
+Do not name a loop variable `e` when the loop contains an event handler: `e` is the event in handlers. Reken stops with an error that names the element.
 
 The loop variable has `index` (0-based position in the loop), `item` (the element), `length`, `itemIndex` (position in the full list) and `itemLength` (size of the full list). Loops can be nested. The list part can be an expression, e.g. `data-for="p:people.filter(x => x.age > 18)"`.
 
@@ -202,7 +205,7 @@ After a request read `options.reken_rest_status`, `options.response`, `options.e
 
 ## Streams: WebSockets and Server-Sent Events (data-stream)
 
-`data-stream="variable:url"` (or `variable:path:url`) puts every message a server pushes into a variable and redraws the page. Options go in a variable named by `data-stream-options`.
+`data-stream="variable:url"` (or `variable:path:url`) puts every message a server pushes into a variable and redraws the page. Options go in a variable named by `data-stream-options`; Reken creates it as `{}` when the page does not declare it, a variable the page declares is left alone.
 
 ```html
 <ul data-for="m:messages" data-stream="messages=[]:wss://example.com/chat/${room}" data-stream-options="chat">
@@ -311,6 +314,8 @@ export function increment() { count++ }
 - To use Reken from your own module script: `import reken from './reken.mjs'` (the release build contains `dist/reken.mjs`).
 
 ## Controlling startup (JavaScript API)
+
+If Reken cannot start (for example an attribute does not compile), it logs the error, adds the class `reken-failed` to `<html>` and fires `rekenerror` on `document.body` (`e.detail` is the error). The static HTML stays visible, so use the class or event to show an error state.
 
 | Member | Does |
 |---|---|

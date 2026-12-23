@@ -24,7 +24,7 @@
 * - data-rest: Takes a javascript variable and a rest service JSON endpoint. Once the rest service is resolved the javascript variable contains the object representing the json. An optional property path in the resultsset can be specified. When the url changes the rest call gets executed again. The url can is an evaluated template string. That is how you can parameterize your rest calls.
 * - data-rest-options: Takes a javascript variable with options to pass into the rest fetch call.
 * - data-stream: Takes a javascript variable and the url of a WebSocket (ws: or wss:) or of a Server-Sent Events stream (any other url). Every message is put in the variable, when the variable starts as an array the messages are appended. An optional property path in the message can be specified. When the url changes the stream is reopened, an empty url closes it.
-* - data-stream-options: Takes a javascript variable with options for the stream (send, reconnect, protocols, event, withCredentials, reviver, callback) and the status of the connection.
+* - data-stream-options: Takes a javascript variable with options for the stream (send, reconnect, protocols, event, withCredentials, reviver, callback) and the status of the connection. The variable is created as an empty object when the page does not declare it.
 * - data-calc: Set this attribute on an script tag that needs to be excuted everytime there is a model update. Use for example to recalculate formulas.
 * - data-component: Define and reference a component. Components can have members vars by defining them with "let varname = value" and component methods for internal use. by defining a script block in the component. To reexecute component state for every event add  script block with the calc attribute.
 * - data-attr-*: Set element with attr value. If the attribute is a boolean attr eg. disabled, read-only; the value is evaluated as a boolean at the attr will be added it evaluates to true. 
@@ -111,17 +111,25 @@ class $RekenBase {
             if (!(error instanceof ReferenceError))
                 throw error
             if (document.readyState !== 'loading') {
-                console.error('error', error)
+                $RekenBase.startFailed(error)
                 return
             }
             document.addEventListener('DOMContentLoaded', () => {
                 try {
                     run()
                 } catch (retryError) {
-                    console.error('error', retryError)
+                    $RekenBase.startFailed(retryError)
                 }
             }, {once: true})
         }
+    }
+
+    // Reken could not start. Log the error, mark the html element with the class reken-failed and fire rekenerror,
+    // so a page can show that it is not live, for example with a CSS rule or a listener on document.body.
+    static startFailed(error) {
+        console.error('error', error)
+        document.documentElement.classList.add('reken-failed')
+        ;(document.body || document).dispatchEvent(new CustomEvent('rekenerror', {detail: error}))
     }
 
     static processRestCall(elem, _url, _options, modelUpdate) {
@@ -563,7 +571,7 @@ class $RekenBase {
 // Generate code
 {   
     const reken = {}
-    reken.version = '0.13.0.0';
+    reken.version = '0.14.0';
     reken.routing_path;
 
     let componentRegistry = {}
@@ -637,6 +645,10 @@ class $RekenBase {
         'with'
     ]
     const isReservedWord = (word) => jsReservedWords.indexOf(word)>=0
+
+    // The names given to data-stream-options. The page gets an empty object for every name it does not declare itself,
+    // so an expression that reads the stream status works in the first render, before the stream is opened.
+    const streamOptionVars = new Set()
 
     const buildClasses = (componentRoot, elem, elemString, compString, topForString, definition, initCode, controlCode, eventCode, styles, route, routeVars, forVars, refArray, varArray) => {
         if (elem.tagName == "TEMPLATE")
@@ -1222,6 +1234,8 @@ class $RekenBase {
                         if (elem.dataset.streamOptions1) {
                             _streamOptions = elem.dataset.streamOptions1
                         }
+                        if (/^[A-Za-z_$][\w$]*$/.test(_streamOptions))
+                            streamOptionVars.add(_streamOptions)
                         _streamOptions = processExpression(_streamOptions, varArray)
                         const [isStreamDeclaration, streamAssignment, streamVariable] = parseDeclaration(_variable);
                         if (isStreamDeclaration) {
@@ -1751,6 +1765,7 @@ class $RekenBase {
             eventContext = {};
             eventContext.idx = 0;
             eventContext.contextString = '';
+            eventContext.source = elem; // the element with the handler, for messages
         }
         let _parent = elem.parentElement;
         if (_parent != null) {        
@@ -1765,6 +1780,10 @@ class $RekenBase {
                 eventContext.forContext.idxName = idxName;
                 const {forIterator, contextVar} = eventContext.forContext;
 
+                if (contextVar === 'e') // e is the event in the handler that is generated for this element
+                    throw new Error("the data-for loop variable 'e' of data-for=\"" + _parent.dataset.for + "\" collides with the event parameter e "
+                        + "of an event handler (data-action or data-on-*) inside it, on " + eventContext.source.outerHTML.split('>')[0].slice(0, 120) + ">. "
+                        + "Rename the loop variable, for example to 'v'.")
                 let _forContextString =  "let " + contextVar + "= {index:" + idxName + "};"
                 _forContextString += "if (typeof ("+ forIterator +") !== 'number' && typeof ("+ forIterator +") !== 'undefined')"+ contextVar+"['item'] = "+ forIterator  + "[" + idxName + "];"
                 eventContext.contextString = eventContext.contextString + _forContextString;
@@ -2083,6 +2102,8 @@ class $RekenBase {
                 document.head.appendChild(styleElem);
             }
 
+            for (const name of streamOptionVars)
+                definition.push("if (typeof " + name + " === 'undefined') globalThis." + name + " = {}")
             definition.push("let $mainInstance = $main.createInstance(document.body.parentElement)")
             definition.push("document.body.parentElement.$class = $mainInstance");
             definition.push("document.body.dispatchEvent(new CustomEvent('rekeninitialized', {}))")
@@ -2265,7 +2286,7 @@ class $RekenBase {
             _rekenInit();
         })
         .catch((error) => {
-            console.log('error', error);
+            $RekenBase.startFailed(error)
         });
     }
 }

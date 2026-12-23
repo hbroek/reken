@@ -37,7 +37,7 @@ For simple Reken projects that involve HTML First __Single__ Page Applications (
  </script>
 
  <script src="js/thirdpartylibs.js"></script>
- <script src="https://cdn.jsdelivr.net/gh/hbroek/reken/dist/reken.min.js"></script>
+ <script src="https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js"></script>
 
 </html>
 ```
@@ -61,7 +61,7 @@ When you have a more complex website with multiple HTML pages that share resourc
  <script src="js/app.js"></script>
 
  <script src="js/thirdpartylibs.js"></script>
- <script src="https://cdn.jsdelivr.net/gh/hbroek/reken/dist/reken.min.js"></script>
+ <script src="https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js"></script>
 
 </html>
 ```
@@ -151,7 +151,7 @@ Implement lazy loading for resources like images or components not immediately n
  </main>
 
 </body>
-<script src="https://cdn.jsdelivr.net/gh/hbroek/reken/dist/reken.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js"></script>
 </html>
 ```
 
@@ -179,7 +179,7 @@ A similar  approach can be prevent rest calls from executing, by hiding them wit
  </main>
 
 </body>
-<script src="https://cdn.jsdelivr.net/gh/hbroek/reken/dist/reken.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js"></script>
 </html>
 ```
 In this example we activate the `main` element only when the `load` variable is true. As a result the result call will not execute until that happens. There is a `data-if` to ensure that the `data-for` is not executed until the employees are loaded in the `list` variable. Once that happens, the list of Employees is rendered.

@@ -93,6 +93,17 @@ The `rekeninitialized` event is similar to the `rekenready` event. It is fired w
 
 In this example we initialize a variable `myValue` with 100. But just before Reken updates the UI the first time, we update the myValue in the rekenInitialized event.  
 
+### The rekenerror event and the reken-failed class
+
+When Reken cannot start, for example because an attribute contains code that does not compile, the page keeps showing its static HTML and nothing is live. To make that visible Reken logs the error, adds the class `reken-failed` to the `html` element and fires a `rekenerror` event on `document.body` with the error in `event.detail`.
+
+```html
+<style>
+ html.reken-failed body::before { content: 'This page failed to start, see the console'; display: block; background: crimson; color: white; padding: 0.5em }
+</style>
+<body data-on-rekenerror="console.warn('Reken failed:', e.detail)">
+```
+
 ## 6.7 Controlling when Reken starts
 
 Reken normally starts as soon as the page has been parsed. When a page needs something to be ready first, such as a module with top-level `await`, Reken can wait for it.

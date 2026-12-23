@@ -355,6 +355,8 @@ The `<div>` element has a class 'hidden' to display it off screen. The `data-if`
 
 The `data-for` attribute is used for creating repeating elements. It takes a variable name, followed by a colon, and an iterable JavaScript object or a number. All children of the element are replicated according to the iterable object's length or the specified number.
 
+**Do not name the loop variable `e`.** In an event handler (`data-action`, `data-on-*`, `data-value`) `e` is the event, so a loop that contains a handler cannot also have a loop variable named `e`. Reken stops with an error that names the loop and the element. Use another name, such as `v`.
+
 **Example:**
 
 ```html
@@ -1295,6 +1297,7 @@ The url decides what Reken opens:
 * A message that is valid JSON is parsed, so `{"a":1}` becomes an object and `42` becomes a number. Any other message stays text.
 * An optional path selects a part of each message: `data-stream="name:payload.user.name:wss://example.com/feed"`.
 * Like `data-rest`, the variable can be created for you: `data-stream="price=0:https://example.com/prices"`.
+* The options variable (`chat` in the example) does not have to be declared. Reken creates it as an empty object before the first render, so an expression like `chat.reken_stream_status` works from the start. A variable that the page declares itself, for example `let chat = {callback: collect}`, is left as it is.
 
 **The url is a template and can change**
 
