@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Events that do not bubble, on elements inside a data-for</title>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <button id="outside" data-on-mouseenter="outsideEnters = outsideEnters + 1">outside</button>
+  <div data-for="x:items">
+    <button class="in" data-on-mouseenter="enters = enters + 1" data-on-mouseleave="leaves = leaves + 1"
+      data-on-focus="focuses = focuses + 1" data-on-mouseover="overs = overs + 1">in a loop</button>
+  </div>
+  <pre id="counts" data-text="${outsideEnters}/${enters}/${leaves}/${focuses}/${overs}"></pre>
+  <script>
+    let items = [1, 2]
+    let outsideEnters = 0, enters = 0, leaves = 0, focuses = 0, overs = 0
+  </script>
+  <script src="../../src/reken.js"></script>
+</body>
+</html>

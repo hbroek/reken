@@ -5119,6 +5119,48 @@
           expect(text).to.not.match(/Identifier 'e' has already been declared/)
         })
       })
+      describe('data-class with spaces', () => {
+        it('accepts a space after the semicolon, around the colon and a trailing semicolon', async () => {
+          const page = await loadFixture('data-class-spaces.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          for (const id of ['after', 'around']) {
+            const classes = [...page.doc.getElementById(id).classList]
+            expect(classes, id).to.have.members(['done', 'late'])
+          }
+          expect([...page.doc.getElementById('trailing').classList]).to.have.members(['done'])
+          expect([...page.doc.getElementById('shorthand').classList]).to.have.members(['isDone', 'isLate'])
+        })
+        it('logs nothing and keeps the rest of the page updating', async () => {
+          const page = await loadFixture('data-class-spaces.html')
+          expect(page.win.logged, 'logged').to.have.length(0)
+          expect(page.doc.getElementById('unrelated')).to.have.text('9')
+        })
+      })
+
+      describe('events that do not bubble, inside a data-for', () => {
+        const fire = (page, element, type, EventClass = 'MouseEvent') =>
+          element.dispatchEvent(new page.win[EventClass](type, {bubbles: false}))
+        it('runs data-on-mouseenter and data-on-mouseleave like it does outside a loop', async () => {
+          const page = await loadFixture('loop-non-bubbling.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          fire(page, page.doc.getElementById('outside'), 'mouseenter')
+          const buttons = page.doc.querySelectorAll('button.in')
+          expect(buttons, 'buttons in the loop').to.have.length(2)
+          fire(page, buttons[1], 'mouseenter')
+          fire(page, buttons[1], 'mouseleave')
+          await wait(60)
+          // outside enters / enters / leaves / focuses / overs
+          expect(page.doc.getElementById('counts')).to.have.text('1/1/1/0/0')
+        })
+        it('runs data-on-focus in a loop, and still runs mouseover', async () => {
+          const page = await loadFixture('loop-non-bubbling.html')
+          const buttons = page.doc.querySelectorAll('button.in')
+          fire(page, buttons[0], 'focus', 'FocusEvent')
+          buttons[0].dispatchEvent(new page.win.MouseEvent('mouseover', {bubbles: true}))
+          await wait(60)
+          expect(page.doc.getElementById('counts')).to.have.text('0/0/0/1/1')
+        })
+      })
     })
 
     // Run the mocha tests

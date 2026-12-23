@@ -230,6 +230,7 @@ class $RekenBase {
     // (every other url) into a variable. The connection of an element lives in this map. The generated code
     // calls processStream on every controller run, it only does something when the url has changed.
     static streams = new WeakMap()
+    static nonBubblingEvents = ['mouseenter', 'mouseleave', 'pointerenter', 'pointerleave', 'focus', 'blur', 'load', 'error', 'scroll', 'toggle']
     static streamClasses = ['connecting', 'open', 'closed', 'error'].map(status => 'reken-stream-' + status)
 
     // A variable that starts as an array collects the messages, any other variable holds the latest one.
@@ -571,7 +572,7 @@ class $RekenBase {
 // Generate code
 {   
     const reken = {}
-    reken.version = '0.14.0';
+    reken.version = '0.14.1';
     reken.routing_path;
 
     let componentRegistry = {}
@@ -824,10 +825,13 @@ class $RekenBase {
 
                     case "class":
                         const classPairs = value.split(';')
-                        for (const classPair of classPairs) {
+                        for (let classPair of classPairs) {
+                            classPair = classPair.trim()
+                            if (classPair === '')
+                                continue // A trailing semicolon
                             let _class, _expr;
                             if (classPair.indexOf(':') >= 0) {
-                                _class = classPair.substring(0, classPair.indexOf(':'));
+                                _class = classPair.substring(0, classPair.indexOf(':')).trim();
                                 _expr = classPair.substring(classPair.indexOf(':') + 1);
                             }
                             else {
@@ -1495,7 +1499,10 @@ class $RekenBase {
 
         //Add event registrations
         for (let event of compEventCode) {
-            output.push('    '+event.elemId + ".addEventListener('" + event.eventType + "', event => this."+event.handlerName+"(event))");
+            // An event that does not bubble never reaches a listener on a parent, and for an element inside a data-for the
+            // listener is on the parent, so those are listened for in the capture phase.
+            const capture = $RekenBase.nonBubblingEvents.includes(event.eventType) ? ", true" : ""
+            output.push('    '+event.elemId + ".addEventListener('" + event.eventType + "', event => this."+event.handlerName+"(event)"+capture+")");
         }
         output.push('  }')
 
