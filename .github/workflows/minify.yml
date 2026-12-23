@@ -73,6 +73,12 @@ jobs:
           extensions: '.js,.css,.html'
           tools: 'brotli,gzip'
           
+      # SHA-256 of the files people load or vendor, so they can check which build they have. Verify with: sha256sum -c SHA256SUMS
+      - name: Write checksums
+        run: |
+          cd dist
+          sha256sum reken.min.js reken.min.js.gz reken.min.js.br reken-css.min.js reken.mjs > SHA256SUMS
+
       # Auto commits minified files to the repository
       # Ignore it if you don't want to commit the files to the repository 
       - name: Auto committing minified files
