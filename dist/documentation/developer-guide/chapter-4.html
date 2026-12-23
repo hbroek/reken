@@ -1196,6 +1196,7 @@
 <p><strong>Syntax:</strong></p>
 <p><strong><code>data-for</code>="[iteratorVariable]:[integer]|[iterable object]:(endIndex)|(startIndex:endIndex)"</strong></p>
 <p>The <code>data-for</code> attribute is used for creating repeating elements. It takes a variable name, followed by a colon, and an iterable JavaScript object or a number. All children of the element are replicated according to the iterable object's length or the specified number.</p>
+<p><strong>Do not name the loop variable <code>e</code>.</strong> In an event handler (<code>data-action</code>, <code>data-on-*</code>, <code>data-value</code>) <code>e</code> is the event, so a loop that contains a handler cannot also have a loop variable named <code>e</code>. Reken stops with an error that names the loop and the element. Use another name, such as <code>v</code>.</p>
 <p><strong>Example:</strong></p>
 <div class="highlight highlight-text-html-basic"><pre><span class="pl-kos">&lt;</span><span class="pl-ent">div</span> <span class="pl-c1">data-for</span>="<span class="pl-s">vrb:5</span>"<span class="pl-kos">&gt;</span>
  <span class="pl-kos">&lt;</span><span class="pl-ent">span</span><span class="pl-kos">&gt;</span>*<span class="pl-kos">&lt;/</span><span class="pl-ent">span</span><span class="pl-kos">&gt;</span>
@@ -1821,6 +1822,7 @@ let buttonRef;
 <li>A message that is valid JSON is parsed, so <code>{"a":1}</code> becomes an object and <code>42</code> becomes a number. Any other message stays text.</li>
 <li>An optional path selects a part of each message: <code>data-stream="name:payload.user.name:wss://example.com/feed"</code>.</li>
 <li>Like <code>data-rest</code>, the variable can be created for you: <code>data-stream="price=0:https://example.com/prices"</code>.</li>
+<li>The options variable (<code>chat</code> in the example) does not have to be declared. Reken creates it as an empty object before the first render, so an expression like <code>chat.reken_stream_status</code> works from the start. A variable that the page declares itself, for example <code>let chat = {callback: collect}</code>, is left as it is.</li>
 </ul>
 <p><strong>The url is a template and can change</strong></p>
 <p>The url is a template string, so <code>wss://example.com/room/${room}</code> follows the <code>room</code> variable. When the url changes, Reken closes the old connection and opens a new one. An empty url closes the stream and keeps it closed: <code>data-stream="feed:${enabled ? '/feed' : ''}"</code>.</p>

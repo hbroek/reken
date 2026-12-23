@@ -219,7 +219,7 @@ Routes follow the URL hash.
 | `reken.force_calculate()` | Updates the page. Needed only after changes Reken can't see, such as your own promises. |
 | `reken.forceCalculate()` | Deprecated, use `force_calculate()` |
 
-Events on `document.body`: `rekenready` and `rekeninitialized`.
+Events on `document.body`: `rekenready` and `rekeninitialized`. When Reken cannot start it fires `rekenerror` (the error is in `e.detail`) and adds the class `reken-failed` to `<html>`, so CSS can show an error state.
 
 ```js
 document.body.addEventListener('rekenready', () => console.log('ready'));
@@ -231,6 +231,7 @@ document.body.addEventListener('rekenready', () => console.log('ready'));
 |---|---|
 | A `:` in event code is read as a condition | `data-action="true:size = big ? 20 : 10"` |
 | `data-bind-*` names with capitals or hyphens fail | Use lowercase and underscores: `data-bind-my_color` |
+| A `data-for` loop variable named `e` fails when the loop contains a handler | In handlers `e` is the event. Use another name, such as `v`. Reken stops with an error that names the element. |
 | A component template has several root elements | Wrap them in one element |
 | A component's root element is another component | Wrap it in a plain element |
 | `data-class="a:x; b:y"` throws `InvalidCharacterError` | Remove the space after `;` |

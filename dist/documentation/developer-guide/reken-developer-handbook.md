@@ -98,7 +98,7 @@ Reken is distributed as a JavaScript library that you can include in your projec
 
 * **Official Website**: The Reken library can typically be downloaded from the official Reken website (https://www.reken.dev). Look for the latest version available for download.
 
-* **CDN**: You can link to the Reken library directly from a content delivery network (CDN), such as jsDelivr (https://cdn.jsdelivr.net/gh/hbroek/reken/dist/reken.min.js). This method doesn't require you to download or host the library yourself.
+* **CDN**: You can link to the Reken library directly from a content delivery network (CDN), such as jsDelivr (https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js). This method doesn't require you to download or host the library yourself.
 
 * **GitHub Repository**: The source code for Reken is also available on [GitHub Reken project page](https://github.com/hbroek/reken). You can clone or download the repository to access the library files. You can find the minified / compressed files in the `dist` folder.
 
@@ -145,7 +145,18 @@ If you prefer to use a CDN, you can directly link to the Reken library. Here's h
 </html>
 ```
 
-In this example, we're using the jsdelivr CDN to link to the latest version of Reken. You can also reference a specific Reken version. For example `https://cdn.jsdelivr.net/gh/hbroek/reken@v0.9.3/dist/reken.min.js` references Reken version 0.9.3.
+In this example, we're using the jsdelivr CDN to link to the latest version of Reken. You can also reference a specific Reken version. For example `https://cdn.jsdelivr.net/gh/hbroek/reken@0.14.0/dist/reken.min.js` references Reken version 0.14.0.
+
+**Which file do I load?**
+
+| File | What it is | Use it for |
+|---|---|---|
+| `dist/reken.min.js` | The whole library as one minified classic script, with `.gz` and `.br` copies. It includes everything: `await` in handlers, `data-import`, `data-stream` and `reken.hold()`. **There is no separate async build.** | A `<script src>` tag. This is what most pages use. |
+| `dist/reken.mjs` | A small ES module that loads `reken.min.js` and exports `reken`. | `import reken from '.../dist/reken.mjs'` in a module script. Cross-origin imports work from `reken.dev` and jsDelivr, which send CORS headers. |
+| `src/reken.js`, `src/reken.mjs` | The readable source and its module entry. | Development and debugging. |
+
+`dist/SHA256SUMS` lists the SHA-256 checksum of these files for every build, so you can check what you have downloaded (`sha256sum -c SHA256SUMS`). `reken.version` tells you which build runs. Reken versions have three digits, such as `0.14.0`, and the release tags look like `v0.14.0`.
+
 
 ### 2.2.3 Using Reken as an ES Module
 
@@ -849,6 +860,8 @@ The `<div>` element has a class 'hidden' to display it off screen. The `data-if`
 **`data-for`="[iteratorVariable]:[integer]|[iterable object]:(endIndex)|(startIndex:endIndex)"**
 
 The `data-for` attribute is used for creating repeating elements. It takes a variable name, followed by a colon, and an iterable JavaScript object or a number. All children of the element are replicated according to the iterable object's length or the specified number.
+
+**Do not name the loop variable `e`.** In an event handler (`data-action`, `data-on-*`, `data-value`) `e` is the event, so a loop that contains a handler cannot also have a loop variable named `e`. Reken stops with an error that names the loop and the element. Use another name, such as `v`.
 
 **Example:**
 
@@ -1790,6 +1803,7 @@ The url decides what Reken opens:
 * A message that is valid JSON is parsed, so `{"a":1}` becomes an object and `42` becomes a number. Any other message stays text.
 * An optional path selects a part of each message: `data-stream="name:payload.user.name:wss://example.com/feed"`.
 * Like `data-rest`, the variable can be created for you: `data-stream="price=0:https://example.com/prices"`.
+* The options variable (`chat` in the example) does not have to be declared. Reken creates it as an empty object before the first render, so an expression like `chat.reken_stream_status` works from the start. A variable that the page declares itself, for example `let chat = {callback: collect}`, is left as it is.
 
 **The url is a template and can change**
 
@@ -2247,6 +2261,17 @@ The `rekeninitialized` event is similar to the `rekenready` event. It is fired w
 ```
 
 In this example we initialize a variable `myValue` with 100. But just before Reken updates the UI the first time, we update the myValue in the rekenInitialized event.  
+
+### The rekenerror event and the reken-failed class
+
+When Reken cannot start, for example because an attribute contains code that does not compile, the page keeps showing its static HTML and nothing is live. To make that visible Reken logs the error, adds the class `reken-failed` to the `html` element and fires a `rekenerror` event on `document.body` with the error in `event.detail`.
+
+```html
+<style>
+ html.reken-failed body::before { content: 'This page failed to start, see the console'; display: block; background: crimson; color: white; padding: 0.5em }
+</style>
+<body data-on-rekenerror="console.warn('Reken failed:', e.detail)">
+```
 
 ## 6.7 Controlling when Reken starts
 
@@ -2805,7 +2830,7 @@ For simple Reken projects that involve HTML First __Single__ Page Applications (
  </script>
 
  <script src="js/thirdpartylibs.js"></script>
- <script src="https://cdn.jsdelivr.net/gh/hbroek/reken/dist/reken.min.js"></script>
+ <script src="https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js"></script>
 
 </html>
 ```
@@ -2829,7 +2854,7 @@ When you have a more complex website with multiple HTML pages that share resourc
  <script src="js/app.js"></script>
 
  <script src="js/thirdpartylibs.js"></script>
- <script src="https://cdn.jsdelivr.net/gh/hbroek/reken/dist/reken.min.js"></script>
+ <script src="https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js"></script>
 
 </html>
 ```
@@ -2919,7 +2944,7 @@ Implement lazy loading for resources like images or components not immediately n
  </main>
 
 </body>
-<script src="https://cdn.jsdelivr.net/gh/hbroek/reken/dist/reken.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js"></script>
 </html>
 ```
 
@@ -2947,7 +2972,7 @@ A similar  approach can be prevent rest calls from executing, by hiding them wit
  </main>
 
 </body>
-<script src="https://cdn.jsdelivr.net/gh/hbroek/reken/dist/reken.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js"></script>
 </html>
 ```
 In this example we activate the `main` element only when the `load` variable is true. As a result the result call will not execute until that happens. There is a `data-if` to ensure that the `data-for` is not executed until the employees are loaded in the `list` variable. Once that happens, the list of Employees is rendered.

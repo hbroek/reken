@@ -1018,7 +1018,7 @@
 <p><strong>Official Website</strong>: The Reken library can typically be downloaded from the official Reken website (<a href="https://www.reken.dev" rel="nofollow">https://www.reken.dev</a>). Look for the latest version available for download.</p>
 </li>
 <li>
-<p><strong>CDN</strong>: You can link to the Reken library directly from a content delivery network (CDN), such as jsDelivr (<a href="https://cdn.jsdelivr.net/gh/hbroek/reken/dist/reken.min.js" rel="nofollow">https://cdn.jsdelivr.net/gh/hbroek/reken/dist/reken.min.js</a>). This method doesn't require you to download or host the library yourself.</p>
+<p><strong>CDN</strong>: You can link to the Reken library directly from a content delivery network (CDN), such as jsDelivr (<a href="https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js" rel="nofollow">https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js</a>). This method doesn't require you to download or host the library yourself.</p>
 </li>
 <li>
 <p><strong>GitHub Repository</strong>: The source code for Reken is also available on <a href="https://github.com/hbroek/reken">GitHub Reken project page</a>. You can clone or download the repository to access the library files. You can find the minified / compressed files in the <code>dist</code> folder.</p>
@@ -1054,7 +1054,39 @@
  <span class="pl-c">&lt;!-- Include latest Reken version from a CDN --&gt;</span>
  <span class="pl-kos">&lt;</span><span class="pl-ent">script</span> <span class="pl-c1">src</span>="<span class="pl-s">https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js</span>"<span class="pl-kos">&gt;</span><span class="pl-kos">&lt;/</span><span class="pl-ent">script</span><span class="pl-kos">&gt;</span>
 <span class="pl-kos">&lt;/</span><span class="pl-ent">html</span><span class="pl-kos">&gt;</span></pre></div>
-<p>In this example, we're using the jsdelivr CDN to link to the latest version of Reken. You can also reference a specific Reken version. For example <code>https://cdn.jsdelivr.net/gh/hbroek/reken@v0.9.3/dist/reken.min.js</code> references Reken version 0.9.3.</p>
+<p>In this example, we're using the jsdelivr CDN to link to the latest version of Reken. You can also reference a specific Reken version. For example <code>https://cdn.jsdelivr.net/gh/hbroek/reken@0.14.0/dist/reken.min.js</code> references Reken version 0.14.0.</p>
+<p><strong>Which file do I load?</strong></p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it is</th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dist/reken.min.js</code></td>
+<td>The whole library as one minified classic script, with <code>.gz</code> and <code>.br</code> copies. It includes everything: <code>await</code> in handlers, <code>data-import</code>, <code>data-stream</code> and <code>reken.hold()</code>. <strong>There is no separate async build.</strong>
+</td>
+<td>A <code>&lt;script src&gt;</code> tag. This is what most pages use.</td>
+</tr>
+<tr>
+<td><code>dist/reken.mjs</code></td>
+<td>A small ES module that loads <code>reken.min.js</code> and exports <code>reken</code>.</td>
+<td>
+<code>import reken from '.../dist/reken.mjs'</code> in a module script. Cross-origin imports work from <code>reken.dev</code> and jsDelivr, which send CORS headers.</td>
+</tr>
+<tr>
+<td>
+<code>src/reken.js</code>, <code>src/reken.mjs</code>
+</td>
+<td>The readable source and its module entry.</td>
+<td>Development and debugging.</td>
+</tr>
+</tbody>
+</table>
+<p><code>dist/SHA256SUMS</code> lists the SHA-256 checksum of these files for every build, so you can check what you have downloaded (<code>sha256sum -c SHA256SUMS</code>). <code>reken.version</code> tells you which build runs. Reken versions have three digits, such as <code>0.14.0</code>, and the release tags look like <code>v0.14.0</code>.</p>
 <div class="markdown-heading"><h3 class="heading-element">2.2.3 Using Reken as an ES Module</h3><a id="user-content-223-using-reken-as-an-es-module" class="anchor" aria-label="Permalink: 2.2.3 Using Reken as an ES Module" href="#223-using-reken-as-an-es-module"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
 <p>If your page already uses JavaScript modules, you can import Reken from a module script instead of using a classic script tag:</p>
 <div class="highlight highlight-text-html-basic"><pre><span class="pl-kos">&lt;</span><span class="pl-ent">script</span> <span class="pl-c1">type</span>="<span class="pl-s">module</span>"<span class="pl-kos">&gt;</span>
