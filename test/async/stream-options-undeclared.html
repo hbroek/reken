@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>data-stream-options variable that the page does not declare</title>
+  <script>
+    // Record what the page logs and the Reken start-up events
+    window.logged = []
+    for (const channel of ["log", "error", "warn"]) {
+      const original = console[channel]
+      console[channel] = (...args) => {
+        window.logged.push({channel, text: args.map(String).join(" ")})
+        original.apply(console, args)
+      }
+    }
+    window.rekenErrors = []
+    document.addEventListener("rekenerror", (e) => window.rekenErrors.push(e.detail), true)
+  </script>
+  <script src="../stream/fakes.js"></script>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <!-- feed is read before the element with data-stream-options comes in the page, and nothing declares it -->
+  <p id="before" data-text="${'status:' + (feed.reken_stream_status || 'none')}"></p>
+  <span data-stream="latest:wss://example.test/latest" data-stream-options="feed"></span>
+  <!-- kept is declared by the page, Reken must leave it alone -->
+  <p id="kept-marker" data-text="${kept.marker}"></p>
+  <span data-stream="other:wss://example.test/other" data-stream-options="kept"></span>
+  <script>
+    let latest = ''
+    let other = ''
+    let kept = {marker: 'mine'}
+  </script>
+  <script src="../../src/reken.js"></script>
+</body>
+</html>

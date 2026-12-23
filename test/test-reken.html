@@ -5074,6 +5074,51 @@
           expect(page.doc.getElementById('from-tag')).to.have.text('from the tag')
         })
       })
+      describe('data-stream-options variable', () => {
+        it('exists before the first render when the page does not declare it', async () => {
+          const page = await loadFixture('stream-options-undeclared.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          expect(page.win.logged, 'logged').to.have.length(0)
+          expect(page.doc.getElementById('before').textContent).to.match(/^status:/)
+          expect(page.win.eval('typeof feed')).to.equal('object')
+        })
+        it('does not replace a variable the page declared', async () => {
+          const page = await loadFixture('stream-options-undeclared.html')
+          expect(page.doc.getElementById('kept-marker')).to.have.text('mine')
+          expect(page.win.eval('kept.marker')).to.equal('mine')
+        })
+      })
+
+      describe('a page that fails to start', () => {
+        it('marks the html element with reken-failed and fires rekenerror', async () => {
+          const page = await loadFixture('failed-start.html', 800)
+          expect(page.ready, 'rekenready fired').to.be.false
+          expect(page.doc.documentElement.classList.contains('reken-failed'), 'reken-failed class').to.be.true
+          expect(page.win.rekenErrors, 'rekenerror events').to.have.length(1)
+          expect(String(page.win.rekenErrors[0])).to.match(/SyntaxError/)
+        })
+        it('still logs the error', async () => {
+          const page = await loadFixture('failed-start.html', 800)
+          expect(page.win.logged.some(l => /SyntaxError/.test(l.text)), 'logged').to.be.true
+        })
+        it('does not mark a page that starts', async () => {
+          const page = await loadFixture('stream-options-undeclared.html')
+          expect(page.doc.documentElement.classList.contains('reken-failed')).to.be.false
+          expect(page.win.rekenErrors).to.have.length(0)
+        })
+      })
+
+      describe('a data-for loop variable named e', () => {
+        it('fails with a message that names the problem and the element', async () => {
+          const page = await loadFixture('loop-variable-e.html', 800)
+          expect(page.doc.documentElement.classList.contains('reken-failed'), 'reken-failed class').to.be.true
+          const text = page.win.logged.map(l => l.text).join('\n')
+          expect(text).to.match(/loop variable 'e'/)
+          expect(text).to.match(/event/i)
+          expect(text).to.contain('data-action="pick(e.item)"')
+          expect(text).to.not.match(/Identifier 'e' has already been declared/)
+        })
+      })
     })
 
     // Run the mocha tests

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>A data-for loop variable named e with an event handler</title>
+  <script>
+    // Record what the page logs and the Reken start-up events
+    window.logged = []
+    for (const channel of ["log", "error", "warn"]) {
+      const original = console[channel]
+      console[channel] = (...args) => {
+        window.logged.push({channel, text: args.map(String).join(" ")})
+        original.apply(console, args)
+      }
+    }
+    window.rekenErrors = []
+    document.addEventListener("rekenerror", (e) => window.rekenErrors.push(e.detail), true)
+  </script>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <ul data-for="e:items">
+    <li><button data-action="pick(e.item)" data-text="${e.item}"></button></li>
+  </ul>
+  <script>
+    let items = [1, 2]
+    function pick(value) {}
+  </script>
+  <script src="../../src/reken.js"></script>
+</body>
+</html>
