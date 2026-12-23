@@ -10,7 +10,7 @@ Reken is distributed as a JavaScript library that you can include in your projec
 
 * **Official Website**: The Reken library can typically be downloaded from the official Reken website (https://www.reken.dev). Look for the latest version available for download.
 
-* **CDN**: You can link to the Reken library directly from a content delivery network (CDN), such as jsDelivr (https://cdn.jsdelivr.net/gh/hbroek/reken/dist/reken.min.js). This method doesn't require you to download or host the library yourself.
+* **CDN**: You can link to the Reken library directly from a content delivery network (CDN), such as jsDelivr (https://cdn.jsdelivr.net/gh/hbroek/reken@latest/dist/reken.min.js). This method doesn't require you to download or host the library yourself.
 
 * **GitHub Repository**: The source code for Reken is also available on [GitHub Reken project page](https://github.com/hbroek/reken). You can clone or download the repository to access the library files. You can find the minified / compressed files in the `dist` folder.
 
@@ -57,7 +57,18 @@ If you prefer to use a CDN, you can directly link to the Reken library. Here's h
 </html>
 ```
 
-In this example, we're using the jsdelivr CDN to link to the latest version of Reken. You can also reference a specific Reken version. For example `https://cdn.jsdelivr.net/gh/hbroek/reken@v0.9.3/dist/reken.min.js` references Reken version 0.9.3.
+In this example, we're using the jsdelivr CDN to link to the latest version of Reken. You can also reference a specific Reken version. For example `https://cdn.jsdelivr.net/gh/hbroek/reken@0.14.0/dist/reken.min.js` references Reken version 0.14.0.
+
+**Which file do I load?**
+
+| File | What it is | Use it for |
+|---|---|---|
+| `dist/reken.min.js` | The whole library as one minified classic script, with `.gz` and `.br` copies. It includes everything: `await` in handlers, `data-import`, `data-stream` and `reken.hold()`. **There is no separate async build.** | A `<script src>` tag. This is what most pages use. |
+| `dist/reken.mjs` | A small ES module that loads `reken.min.js` and exports `reken`. | `import reken from '.../dist/reken.mjs'` in a module script. Cross-origin imports work from `reken.dev` and jsDelivr, which send CORS headers. |
+| `src/reken.js`, `src/reken.mjs` | The readable source and its module entry. | Development and debugging. |
+
+`dist/SHA256SUMS` lists the SHA-256 checksum of these files for every build, so you can check what you have downloaded (`sha256sum -c SHA256SUMS`). `reken.version` tells you which build runs. Reken versions have three digits, such as `0.14.0`, and the release tags look like `v0.14.0`.
+
 
 ### 2.2.3 Using Reken as an ES Module
 
