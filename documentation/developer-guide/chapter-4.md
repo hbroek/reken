@@ -365,7 +365,7 @@ The `data-for` attribute is used for creating repeating elements. It takes a var
 </div>
 ```
 
-This example generates five spans, each containing an asterix.
+This example generates five spans, each containing an asterisk.
 
 During iteration, the variable name contains a property `index`. With the `index` property, you have access to a zero-based index of the current element.
 
@@ -390,7 +390,7 @@ When an array is specified to iterate over, the iterator variable also contains 
 </ul>
 ```
 
-In this example, we are using the the `fruit` variable's `item` property to set the current array value on the `li`,
+In this example, we are using the `fruit` variable's `item` property to set the current array value on the `li`,
 
 Elements with `data-for` can be nested, creating nested loops.
 

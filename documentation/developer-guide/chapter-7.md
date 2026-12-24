@@ -4,7 +4,7 @@
 
 In this chapter, we'll explore various examples and use cases of Reken by implementing a sample employee directory application. These examples will help you understand how Reken can be applied to different scenarios and highlight its versatility in building dynamic web applications.
 
-![The picture shows the finished employee directory application. In the header the logo and name of the companyon are on the left, an employee filter is in the middle and a toggle to show the profile photos is on the right. In the main area of the picture we see a list of employee cards and in the footer, at the bottom we see the application message](img/employee-directory.jpg).
+![The picture shows the finished employee directory application. In the header the logo and name of the company are on the left, an employee filter is in the middle and a toggle to show the profile photos is on the right. In the main area of the picture we see a list of employee cards and in the footer, at the bottom we see the application message](img/employee-directory.jpg).
 
 ## 7.1 Building Dynamic Web Pages
 
@@ -246,7 +246,7 @@ Since the `employees` variable is initialized with the `data-rest` attribute, we
 ....
 </style>
 ```
-This example uses the `data-rest` managed classes that are added during the various phases of the REST call. When the file is being loaded, the `body` element's background gets the `silver` color as the class `reken-rest-busy` is present. When an error occurs during the REST call, the  `body` element's background turns red, and an error message is displayed. The background turns blue when the REST call is completed succesfully.
+This example uses the `data-rest` managed classes that are added during the various phases of the REST call. When the file is being loaded, the `body` element's background gets the `silver` color as the class `reken-rest-busy` is present. When an error occurs during the REST call, the  `body` element's background turns red, and an error message is displayed. The background turns blue when the REST call is completed successfully.
 
 ## 7.4 Setup Routing
 
