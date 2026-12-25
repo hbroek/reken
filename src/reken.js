@@ -52,6 +52,22 @@ class $RekenBase {
         }
     }
 
+    // Like nextTick, for sources that can deliver many updates a second (stream messages): the page is updated
+    // once, when the browser is about to paint. A hidden tab does not paint, so a timer covers that case.
+    nextFrame() {
+        if (this.frameWaiting) return
+        this.frameWaiting = true
+        let frame, timer
+        const run = () => {
+            cancelAnimationFrame(frame)
+            clearTimeout(timer)
+            this.frameWaiting = false
+            this.nextTick()
+        }
+        frame = requestAnimationFrame(run)
+        timer = setTimeout(run, 100)
+    }
+
     // True while a controller is running, bindings are evaluated then. Wrapped module functions use it to tell
     // a call from a binding (no recalculation wanted) from a call from an event handler.
     static calculating = false
@@ -1251,7 +1267,7 @@ class $RekenBase {
                         controlCode.third.push("    $RekenBase.processStream(" + elemString + ",`" + _streamUrl + "`, " + _streamOptions + ", (js)=>{"
                             + " const $next = $RekenBase.streamValue(" + bare + " ? " + _variable + " : this." + _variable + ", js" + _streamPath + ");"
                             + " if (" + bare + ") " + _variable + "=$next; else this." + _variable + "=$next;"
-                            + " this.nextTick()})");
+                            + " this.nextFrame()})");
                         break;
                     }
                     default: {

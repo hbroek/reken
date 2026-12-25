@@ -5161,6 +5161,44 @@
           expect(page.doc.getElementById('counts')).to.have.text('0/0/0/1/1')
         })
       })
+      describe('data-stream with a burst of messages', () => {
+        // Every message is its own task, like the messages of a busy WebSocket
+        const nextTask = (page) => new Promise(resolve => {
+          const channel = new page.win.MessageChannel()
+          channel.port1.onmessage = () => resolve()
+          channel.port2.postMessage(0)
+        })
+        it('shows every message and merges the updates of a burst', async () => {
+          const page = await loadFixture('../stream/burst.html')
+          expect(page.ready, 'rekenready fired').to.be.true
+          const socket = page.win.socketFor('wss://example.test/burst')[0]
+          socket.open()
+          const before = page.win.eval('updates')
+          for (let i = 0; i < 100; i++) {
+            socket.receive(JSON.stringify({n: i}))
+            await nextTask(page)
+          }
+          await wait(200)
+          expect(page.doc.querySelectorAll('#list li'), 'rows shown').to.have.length(100)
+          expect(page.doc.querySelector('#list li:last-child')).to.have.text('99')
+          const updates = page.win.eval('updates') - before
+          expect(updates, 'updates for 100 messages').to.be.below(25)
+        })
+        it('still shows a single message soon, and the last message of a burst', async () => {
+          const page = await loadFixture('../stream/burst.html')
+          const socket = page.win.socketFor('wss://example.test/latest')[0]
+          socket.open()
+          socket.receive('one')
+          await wait(200)
+          expect(page.doc.getElementById('latest')).to.have.text('one')
+          for (let i = 0; i < 50; i++) {
+            socket.receive('m' + i)
+            await nextTask(page)
+          }
+          await wait(200)
+          expect(page.doc.getElementById('latest')).to.have.text('m49')
+        })
+      })
     })
 
     // Run the mocha tests
