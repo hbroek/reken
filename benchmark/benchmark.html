@@ -42,6 +42,7 @@
     </li>
   </ul>
   <div id="statics"></div>
+  <div id="feedholder" data-stream="feed:${feedUrl}"></div>
 
   <script>
     const params = new URLSearchParams(location.search)
@@ -54,6 +55,8 @@
     let counter = 0
     let statics = Array.from({length: STATICS}, (_, i) => i)
     let step = () => {}
+    let feed = []     // collects the messages of the stream case
+    let feedUrl = ''  // an empty url means no stream
 
     // Page of static bindings (no loop), added before Reken scans the page.
     const holder = document.getElementById('statics')
@@ -177,6 +180,28 @@
         document.body.offsetHeight
         const ms = performance.now() - start
         addRow('burst of 200 messages in one task', {median: ms, min: ms, max: ms, runs: controllerRuns - runsBefore}, 'merged by the existing microtask batching: expect 1 run')
+      }
+
+      // A stream whose messages arrive in one chunk, like a busy WebSocket or Server-Sent Events feed. The browser
+      // dispatches each message as its own event, so Reken is asked to update once per message.
+      status.textContent = 'stream burst'
+      {
+        const count = 200
+        const text = Array.from({length: count}, (_, i) => 'data: {"n":' + i + '}\n\n').join('')
+        const url = URL.createObjectURL(new Blob([text], {type: 'text/event-stream'}))
+        feed = []
+        const runsBefore = controllerRuns
+        const start = performance.now()
+        step = () => { feedUrl = url }
+        trigger().click()
+        const deadline = performance.now() + 5000
+        while (feed.length < count && performance.now() < deadline) await sleep(5)
+        await sleep(100) // let a pending frame-based update finish
+        document.body.offsetHeight
+        const ms = performance.now() - start - 100
+        URL.revokeObjectURL(url)
+        addRow('stream burst of ' + count + ' messages (received ' + feed.length + ')', {median: ms, min: ms, max: ms, runs: controllerRuns - runsBefore},
+          'Server-Sent Events from one chunk: total ms until all messages arrived and the page was updated')
       }
 
       status.textContent = 'done'
