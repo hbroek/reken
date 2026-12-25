@@ -6,7 +6,7 @@ In this chapter, we'll explore the various resources available for Reken, includ
 
 ## 10.1 Reken Demos
 
-Reken provides a collection of [demos](https://www.reken.dev/demo/index.html) that showcase its capabilities and help you understand how to use it in practice. These demos are practical examples for creating dynamic web pages, interactive forms, and other Raken applications. You can access these demos to see Reken in action and gain insights into its features. You can find the demos on the [Reken.dev](https://reken.dev) website under the link [Demos](https://www.reken.dev/demo/index.html)
+Reken provides a collection of [demos](https://www.reken.dev/demo/index.html) that showcase its capabilities and help you understand how to use it in practice. These demos are practical examples for creating dynamic web pages, interactive forms, and other Reken applications. You can access these demos to see Reken in action and gain insights into its features. You can find the demos on the [Reken.dev](https://reken.dev) website under the link [Demos](https://www.reken.dev/demo/index.html)
 
 ## 10.2 Reken REPL (Read-Eval-Print Loop)
 

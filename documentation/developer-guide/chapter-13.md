@@ -8,4 +8,4 @@ If you have any questions or feedback or need assistance related to Reken, we're
 
 - **GitHub Repository**: You can find the source code of Reken and report issues or contribute to our [GitHub repository](https://github.com/rekenjs/reken).
 
-The Reken team values your input and is eager to assist you. Whether you're just startting with Reken or an experienced user, don't hesitate to reach out. Your questions, feedback, and contributions are important to us, and we're committed to supporting you in your journey with Reken.
+The Reken team values your input and is eager to assist you. Whether you're just starting with Reken or an experienced user, don't hesitate to reach out. Your questions, feedback, and contributions are important to us, and we're committed to supporting you in your journey with Reken.

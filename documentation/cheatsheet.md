@@ -102,7 +102,7 @@ The loop variable has `index`, `item`, `length`, `itemIndex` (position in the fu
 <div data-interval="1000:isRunning:seconds++"></div>       <!-- every second -->
 ```
 
-`data-timer` and `data-interval` are `milliseconds:condition:code`. When the condition becomes false, the timer is cancelled.
+`data-timer` and `data-interval` are `milliseconds:condition:code`. When the condition becomes false, the timer is canceled.
 
 ## Recalculation
 

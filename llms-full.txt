@@ -65,7 +65,7 @@ Do not put a `;` inside a `data-var` value. `data-var` also accepts a `let` form
 
 - Boolean attributes take an expression: `<button data-attr-disabled="qty==0">`.
 - Separate `data-class` pairs with `;` and no space. `data-class="busy"` means `data-class="busy:busy"`.
-- Reken attributes inside `data-html` output are ignored. Never put untrusted text in `data-html` (it is not sanitised). If you render Markdown or other HTML from outside, sanitise it first, for example with DOMPurify.
+- Reken attributes inside `data-html` output are ignored. Never put untrusted text in `data-html` (it is not sanitized). If you render Markdown or other HTML from outside, sanitize it first, for example with DOMPurify.
 
 ## Conditions
 
@@ -161,7 +161,7 @@ While an async handler waits, Reken also redraws on animation frames (at most ev
 <div data-interval="1000:isRunning:seconds++"></div>      <!-- every second while isRunning -->
 ```
 
-Format: `milliseconds:condition:code`. When the condition becomes false the timer is cancelled. An empty condition means always.
+Format: `milliseconds:condition:code`. When the condition becomes false the timer is canceled. An empty condition means always.
 
 ## Recalculation hooks
 
@@ -358,7 +358,7 @@ Other limits:
 | `data-bind-myColor` does not work | `data-bind-my_color` |
 | Several root elements in a component template | Wrap them in one element |
 | Variable declared with `const` and then assigned | Use `let` |
-| Untrusted text in `data-html` | Use `data-text`, or sanitise first |
+| Untrusted text in `data-html` | Use `data-text`, or sanitize first |
 | Page not updated after your own async code | Use `await` in the attribute, or call `reken.force_calculate()` |
 | Module script variable not visible to attributes | Use a classic script, `data-var` or `data-import` |
 | Expecting a reactive store or `setState` | Just assign to the variable |
