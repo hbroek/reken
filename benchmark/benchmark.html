@@ -157,7 +157,7 @@
 
       // Burst: many small updates that arrive as separate tasks, like WebSocket messages.
       status.textContent = 'message burst'
-      for (const [label, count] of [['burst of 200 messages, each its own task', 200]]) {
+      for (const [label, count] of [['200 clicks, each its own task', 200]]) {
         const runsBefore = controllerRuns
         const start = performance.now()
         for (let i = 0; i < count; i++) {
@@ -167,7 +167,7 @@
         }
         document.body.offsetHeight
         const ms = performance.now() - start
-        addRow(label, {median: ms, min: ms, max: ms, runs: controllerRuns - runsBefore}, 'total ms for all messages; controller runs show how many updates were not merged')
+        addRow(label, {median: ms, min: ms, max: ms, runs: controllerRuns - runsBefore}, 'event handlers update at once on purpose, so every click is its own controller run (not the stream path)')
       }
 
       // The same burst arriving in one task: shows the merging that already exists.
@@ -179,7 +179,7 @@
         await Promise.resolve()
         document.body.offsetHeight
         const ms = performance.now() - start
-        addRow('burst of 200 messages in one task', {median: ms, min: ms, max: ms, runs: controllerRuns - runsBefore}, 'merged by the existing microtask batching: expect 1 run')
+        addRow('200 clicks in one task', {median: ms, min: ms, max: ms, runs: controllerRuns - runsBefore}, 'clicks inside one task are merged by the existing microtask batching: expect 1 run')
       }
 
       // A stream whose messages arrive in one chunk, like a busy WebSocket or Server-Sent Events feed. The browser
