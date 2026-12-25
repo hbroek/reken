@@ -871,7 +871,7 @@ The `data-for` attribute is used for creating repeating elements. It takes a var
 </div>
 ```
 
-This example generates five spans, each containing an asterix.
+This example generates five spans, each containing an asterisk.
 
 During iteration, the variable name contains a property `index`. With the `index` property, you have access to a zero-based index of the current element.
 
@@ -896,7 +896,7 @@ When an array is specified to iterate over, the iterator variable also contains 
 </ul>
 ```
 
-In this example, we are using the the `fruit` variable's `item` property to set the current array value on the `li`,
+In this example, we are using the `fruit` variable's `item` property to set the current array value on the `li`,
 
 Elements with `data-for` can be nested, creating nested loops.
 
@@ -2357,7 +2357,7 @@ By understanding and using the `reken` object and the startup events `rekenready
 
 In this chapter, we'll explore various examples and use cases of Reken by implementing a sample employee directory application. These examples will help you understand how Reken can be applied to different scenarios and highlight its versatility in building dynamic web applications.
 
-![The picture shows the finished employee directory application. In the header the logo and name of the companyon are on the left, an employee filter is in the middle and a toggle to show the profile photos is on the right. In the main area of the picture we see a list of employee cards and in the footer, at the bottom we see the application message](img/employee-directory.jpg).
+![The picture shows the finished employee directory application. In the header the logo and name of the company are on the left, an employee filter is in the middle and a toggle to show the profile photos is on the right. In the main area of the picture we see a list of employee cards and in the footer, at the bottom we see the application message](img/employee-directory.jpg).
 
 ## 7.1 Building Dynamic Web Pages
 
@@ -2599,7 +2599,7 @@ Since the `employees` variable is initialized with the `data-rest` attribute, we
 ....
 </style>
 ```
-This example uses the `data-rest` managed classes that are added during the various phases of the REST call. When the file is being loaded, the `body` element's background gets the `silver` color as the class `reken-rest-busy` is present. When an error occurs during the REST call, the  `body` element's background turns red, and an error message is displayed. The background turns blue when the REST call is completed succesfully.
+This example uses the `data-rest` managed classes that are added during the various phases of the REST call. When the file is being loaded, the `body` element's background gets the `silver` color as the class `reken-rest-busy` is present. When an error occurs during the REST call, the  `body` element's background turns red, and an error message is displayed. The background turns blue when the REST call is completed successfully.
 
 ## 7.4 Setup Routing
 
@@ -3092,7 +3092,7 @@ In this chapter, we'll explore the various resources available for Reken, includ
 
 ## 10.1 Reken Demos
 
-Reken provides a collection of [demos](https://www.reken.dev/demo/index.html) that showcase its capabilities and help you understand how to use it in practice. These demos are practical examples for creating dynamic web pages, interactive forms, and other Raken applications. You can access these demos to see Reken in action and gain insights into its features. You can find the demos on the [Reken.dev](https://reken.dev) website under the link [Demos](https://www.reken.dev/demo/index.html)
+Reken provides a collection of [demos](https://www.reken.dev/demo/index.html) that showcase its capabilities and help you understand how to use it in practice. These demos are practical examples for creating dynamic web pages, interactive forms, and other Reken applications. You can access these demos to see Reken in action and gain insights into its features. You can find the demos on the [Reken.dev](https://reken.dev) website under the link [Demos](https://www.reken.dev/demo/index.html)
 
 ## 10.2 Reken REPL (Read-Eval-Print Loop)
 
@@ -3204,7 +3204,7 @@ If you have any questions or feedback or need assistance related to Reken, we're
 
 - **GitHub Repository**: You can find the source code of Reken and report issues or contribute to our [GitHub repository](https://github.com/rekenjs/reken).
 
-The Reken team values your input and is eager to assist you. Whether you're just startting with Reken or an experienced user, don't hesitate to reach out. Your questions, feedback, and contributions are important to us, and we're committed to supporting you in your journey with Reken.
+The Reken team values your input and is eager to assist you. Whether you're just starting with Reken or an experienced user, don't hesitate to reach out. Your questions, feedback, and contributions are important to us, and we're committed to supporting you in your journey with Reken.
 
 
 
