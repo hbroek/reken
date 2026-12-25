@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Reken benchmark</title>
+  <!--
+    Measures how long Reken takes to update a page. Nothing here changes the library.
+    Open it in a visible tab (a hidden tab throttles timers), then press Run, or open it with ?run=1.
+    ?src=../dist/reken.min.js benchmarks the built file, the default is ../src/reken.js.
+    ?rows=1000 sets the list size (default 1000), ?runs=10 the number of timed runs per case.
+    Results are shown in the table and stored in window.benchResults.
+
+    Every time is in milliseconds and is the median of the timed runs. A run is: the change, the update Reken
+    makes in a microtask, and a forced layout (reading offsetHeight), so DOM cost is included but painting is not.
+  -->
+  <style>
+    body { font: 14px/1.4 system-ui, sans-serif; margin: 1em; }
+    table.results { border-collapse: collapse; margin: 1em 0; }
+    table.results td, table.results th { border: 1px solid #ccc; padding: 2px 10px; text-align: right; }
+    table.results td:first-child, table.results th:first-child { text-align: left; }
+    table.results td.note { text-align: left; color: #555; }
+    #list, #statics { height: 120px; overflow: auto; border: 1px solid #ddd; margin: 0.5em 0; padding: 0 0 0 1.5em; }
+    #statics { padding: 0; }
+    #list li.done { text-decoration: line-through; }
+    #list em { color: crimson; font-style: normal; }
+  </style>
+</head>
+<body data-on-rekenready="started()">
+  <h1>Reken benchmark</h1>
+  <p><button id="run" onclick="runAll()">Run</button> <span id="status">loading</span></p>
+  <table class="results" id="results"><thead><tr><th>Case</th><th>median ms</th><th>min</th><th>max</th><th>controller runs</th><th>what it shows</th></tr></thead><tbody></tbody></table>
+
+  <button id="trigger" hidden data-action="step()">trigger</button>
+
+  <p>Counter: <span data-text="${counter}"></span></p>
+  <ul id="list" data-for="r:rows">
+    <li data-class="done:r.item.done">
+      <span data-text="${r.item.name}"></span>
+      <b data-text="${r.item.qty}"></b>
+      <i data-style="color:${r.item.qty > 5 ? 'crimson' : 'inherit'}">x</i>
+      <em data-if="r.item.qty > 5">big</em>
+    </li>
+  </ul>
+  <div id="statics"></div>
+
+  <script>
+    const params = new URLSearchParams(location.search)
+    const ROWS = parseInt(params.get('rows') || '1000')
+    const RUNS = parseInt(params.get('runs') || '10')
+    const STATICS = 300
+
+    const makeRows = (n, salt = 0) => Array.from({length: n}, (_, i) => ({name: 'item ' + i + '/' + salt, qty: i % 10, done: i % 3 === 0}))
+    let rows = makeRows(ROWS)
+    let counter = 0
+    let statics = Array.from({length: STATICS}, (_, i) => i)
+    let step = () => {}
+
+    // Page of static bindings (no loop), added before Reken scans the page.
+    const holder = document.getElementById('statics')
+    for (let i = 0; i < STATICS; i++) {
+      const span = document.createElement('span')
+      span.setAttribute('data-text', '${statics[' + i + ']} ')
+      holder.appendChild(span)
+    }
+
+    window.benchResults = {}
+    window.t0 = performance.now()
+    window.t1 = undefined
+    function started() { window.t1 = performance.now(); document.getElementById('status').textContent = 'ready, press Run' }
+
+    // Count how many times the controller runs.
+    let controllerRuns = 0
+  </script>
+  <script>
+    // Only the two local builds can be chosen, the parameter is never written into the page itself.
+    const ALLOWED_SRC = ['../src/reken.js', '../dist/reken.min.js']
+    const src = ALLOWED_SRC.includes(params.get('src')) ? params.get('src') : ALLOWED_SRC[0]
+    document.write('<script src="' + src + '"><\/script>')
+  </script>
+  <script>
+    // Wrapped after Reken loaded, so the page is not changed, only counted.
+    const originalRun = $RekenBase.runController
+    $RekenBase.runController = (instance) => { controllerRuns++; return originalRun(instance) }
+
+    const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)] }
+    const trigger = () => document.getElementById('trigger')
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms))
+    const nextTask = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0) })
+
+    // One timed run: do the change inside step(), let Reken update, force layout.
+    const timedRun = async (change) => {
+      step = change
+      const before = controllerRuns
+      const start = performance.now()
+      trigger().click()
+      await Promise.resolve()
+      document.body.offsetHeight
+      return {ms: performance.now() - start, runs: controllerRuns - before}
+    }
+
+    const addRow = (name, result, note) => {
+      window.benchResults[name] = result
+      const tr = document.createElement('tr')
+      const cells = [name, result.median.toFixed(2), result.min.toFixed(2), result.max.toFixed(2), result.runs, note]
+      cells.forEach((c, i) => { const td = document.createElement('td'); td.textContent = c; if (i === 5) td.className = 'note'; tr.appendChild(td) })
+      document.querySelector('#results tbody').appendChild(tr)
+    }
+
+    // changeFactory(i) returns the change for run number i. setup/teardown are not timed.
+    const measure = async (name, note, changeFactory, setup, teardown) => {
+      const times = []
+      let runs = 0
+      for (let i = -2; i < RUNS; i++) { // two warm-up runs
+        if (setup) await setup(i)
+        const r = await timedRun(changeFactory(i))
+        if (i >= 0) { times.push(r.ms); runs = r.runs }
+        if (teardown) await teardown(i)
+        await sleep(0)
+      }
+      addRow(name, {median: median(times), min: Math.min(...times), max: Math.max(...times), runs}, note)
+    }
+
+    async function runAll() {
+      document.getElementById('run').disabled = true
+      document.querySelector('#results tbody').innerHTML = ''
+      const status = document.getElementById('status')
+      window.benchResults = {browser: navigator.userAgent, rekenVersion: reken.version, rows: ROWS, src, visibility: document.visibilityState}
+      addRow('startup, ' + ROWS + ' rows + ' + STATICS + ' static bindings', {median: window.t1 - window.t0, min: window.t1 - window.t0, max: window.t1 - window.t0, runs: 1}, 'script start to rekenready, includes loading the script')
+
+      status.textContent = 'idle recalculation'
+      await measure('idle recalculation', 'nothing changed, full controller run: the floor cost of every event', () => () => {})
+
+      status.textContent = 'change one item'
+      await measure('change one row', 'rows[500].qty changes: one row differs', () => () => { rows[500].qty = (rows[500].qty + 1) % 10 })
+
+      status.textContent = 'change one static binding'
+      await measure('change one of ' + STATICS + ' static bindings', 'a variable outside the loop changes', (i) => () => { statics[7] = statics[7] + 1; counter++ })
+
+      status.textContent = 'append a row'
+      await measure('append one row', 'rows.push(): one row added at the end', () => () => { rows.push({name: 'new', qty: 9, done: false}) }, null, () => { rows.pop() })
+
+      status.textContent = 'remove a row'
+      await measure('remove one row', 'rows.pop(): one row removed from the end', () => () => { rows.pop() }, () => { rows.push({name: 'back', qty: 1, done: false}) })
+
+      status.textContent = 'replace all rows'
+      await measure('replace all ' + ROWS + ' rows with new objects', 'what a refreshed REST response does', (i) => () => { rows = makeRows(ROWS, i) })
+
+      status.textContent = 'clear the list'
+      await measure('clear the list (' + ROWS + ' rows to none)', 'rows = []', () => () => { rows = [] }, async () => { rows = makeRows(ROWS); await timedRun(() => {}) })
+      await timedRun(() => { rows = makeRows(ROWS) })
+
+      status.textContent = 'rebuild the list'
+      await measure('build the list from empty (' + ROWS + ' rows)', 'rows from [] to ' + ROWS + ' items: creates every row', () => () => { rows = makeRows(ROWS) }, async () => { rows = []; await timedRun(() => {}) })
+
+      // Burst: many small updates that arrive as separate tasks, like WebSocket messages.
+      status.textContent = 'message burst'
+      for (const [label, count] of [['burst of 200 messages, each its own task', 200]]) {
+        const runsBefore = controllerRuns
+        const start = performance.now()
+        for (let i = 0; i < count; i++) {
+          step = () => { counter++ }
+          trigger().click()
+          await nextTask()
+        }
+        document.body.offsetHeight
+        const ms = performance.now() - start
+        addRow(label, {median: ms, min: ms, max: ms, runs: controllerRuns - runsBefore}, 'total ms for all messages; controller runs show how many updates were not merged')
+      }
+
+      // The same burst arriving in one task: shows the merging that already exists.
+      {
+        const runsBefore = controllerRuns
+        const start = performance.now()
+        step = () => { counter++ }
+        for (let i = 0; i < 200; i++) trigger().click()
+        await Promise.resolve()
+        document.body.offsetHeight
+        const ms = performance.now() - start
+        addRow('burst of 200 messages in one task', {median: ms, min: ms, max: ms, runs: controllerRuns - runsBefore}, 'merged by the existing microtask batching: expect 1 run')
+      }
+
+      status.textContent = 'done'
+      document.getElementById('run').disabled = false
+      window.benchDone = true
+    }
+
+    if (params.get('run')) {
+      if (window.t1) runAll(); else document.body.addEventListener('rekenready', () => setTimeout(runAll, 200))
+    }
+  </script>
+</body>
+</html>
