@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>data-stream with a burst of messages</title>
+  <script src="fakes.js"></script>
+</head>
+<body data-on-rekenready="parent.postMessage('rekenready', '*')">
+  <ul id="list" data-for="m:list" data-stream="list:wss://example.test/burst">
+    <li data-text="${m.item.n}"></li>
+  </ul>
+  <span id="latest" data-text="${latest}" data-stream="latest:wss://example.test/latest"></span>
+  <span id="updates" data-text="${updates}"></span>
+  <script>
+    let list = []
+    let latest = ''
+    let updates = 0
+    window.socketFor = (url) => fakeSockets.filter(s => s.url === url)
+  </script>
+  <!-- Runs once for every update Reken makes -->
+  <script data-calc>
+    updates++
+  </script>
+  <script src="../../src/reken.js"></script>
+</body>
+</html>
