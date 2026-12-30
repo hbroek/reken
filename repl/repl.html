@@ -53,11 +53,15 @@
             margin: 0;
         }
 
-        /* Run is the one accent on the page: the theme's orange with dark text */
         .toolbar button {
+            padding: 0 1.2em;
+            cursor: pointer;
+        }
+
+        /* Run is the one accent on the page: the theme's orange with dark text */
+        .toolbar button[accesskey] {
             padding: 0 1.8em;
             font-weight: bold;
-            cursor: pointer;
             color: #0b1b33;
             background: var(--color-secondary);
         }
@@ -95,23 +99,46 @@
         }
 
         /* The code is always dark, like the code samples on the other pages */
-        div.editable {
+        textarea.editable {
             flex: 1;
             box-sizing: border-box;
+            width: 100%;
             margin: 0;
             padding: 0.9em 1em;
+            border: none;
+            border-radius: 0;
+            resize: none;
             overflow: auto;
             font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
             font-size: 0.9rem;
             line-height: 1.5;
+            tab-size: 2;
             color: #e2e8f0;
             background: #0b1b33;
             caret-color: #ff7a00;
             outline: none;
         }
 
-        div.editable:focus {
+        textarea.editable:focus {
             box-shadow: inset 0 0 0 2px #ff7a00;
+        }
+
+        /* An error in the code that runs in the result */
+        .problem {
+            margin: 0 0 1em;
+            padding: 0.6em 1em;
+            border-left: 4px solid var(--color-secondary);
+            border-radius: var(--border-radius);
+            background: var(--color-secondary-accent);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.85rem;
+            overflow-wrap: anywhere;
+        }
+
+        .hint {
+            margin: 0.75em 0 0;
+            font-size: 0.8rem;
+            color: var(--color-text-secondary);
         }
 
         iframe {
@@ -132,16 +159,24 @@
         }
     </style>
     <script>
-
+        // The page that runs in the result: the code goes in the body, and a small script reports errors to this page
+        const rekenSrc = new URL('../src/reken.js', location.href).href
         let preLines = [
             '<html>',
             '  <head>',
+            '  <base href="' + new URL('.', location.href).href + '">', // relative urls in the code, also in a page opened from a blob
+            '  <' + 'script>(function () {',
+            '    var send = function (m) { parent.postMessage({replError: String(m)}, "*") }',
+            '    window.addEventListener("error", function (e) { send(e.message) })',
+            '    window.addEventListener("unhandledrejection", function (e) { send(e.reason && e.reason.message || e.reason) })',
+            '    document.addEventListener("rekenerror", function (e) { send(e.detail && e.detail.message || e.detail) }, true)',
+            '  })()</' + 'script>',
             '  </head>',
             '  <body>'
         ]
         let postLines = [
             '  <' + '/body>',
-            '  <script src="../src/reken.js"></' + 'script>',
+            '  <script src="' + rekenSrc + '"></' + 'script>',
             '</html>'
         ]
         let startLines = [
@@ -150,73 +185,83 @@
             '</' + 'script>',
             '<div data-text="Hello ${name}">'
         ]
-        let source = ''
-        let sourceLines = []
 
         let samples = []
+        let current_sample = parseInt(new URLSearchParams(location.search).get('sample')) || 0
         let previous_sample = ''
-        let current_sample = 0
+        let sampleLoaded = false
 
-        tokens = {
-            '<div>': '',
-            '</div>': '\n',
-            '&lt;': '<',
-            '&gt;': '>',
-            '&nbsp;': ' ',
-            '&quot;': '"'
+        let code = startLines.join('\n')    // what is in the editor
+        let source = code                   // what the result runs
+        let runCount = 0                    // a new number makes the result start again, also for the same code
+        let errorMessage = ''
+        let copied = false
+        let tabLeavesEditor = false
+        let runTimer
+
+        const resultDocument = () => '<!-- run ' + runCount + ' -->\n' + preLines.join('\n') + '\n' + source + '\n' + postLines.join('\n')
+
+        function run() {
+            clearTimeout(runTimer)
+            source = code
+            errorMessage = ''
+            runCount++
         }
 
-        let htmlUnescape = (escaped) => {
-            let index = 0;
-            let s = '';
+        // Run a moment after the typing stops
+        function scheduleRun() {
+            clearTimeout(runTimer)
+            runTimer = setTimeout(() => { run(); reken.force_calculate() }, 700)
+        }
 
-            while (index < escaped.length) {
-                let next = false
-                for (token of Object.keys(tokens)) {
-                    if (escaped.indexOf(token, index) === index) {
-                        t = tokens[token];
-                        s += t;
-                        index += token.length;
-                        next = true;
-                        break;
-                    }
-                }
-                if (next)
-                    continue;
-                s += escaped.charAt(index);
-                index++;
+        function loadSample() {
+            code = samples.length > 0 ? samples[current_sample].code.join('\n') : startLines.join('\n')
+            run()
+            history.replaceState(null, '', '?sample=' + current_sample)
+        }
+
+        // Tab indents, Escape and then Tab moves on to the next element, Ctrl or Cmd + Enter runs
+        function editorKey(e) {
+            if (e.key === 'Escape') {
+                tabLeavesEditor = true
+                return
             }
-            return s;
-        }
-
-        function htmlEscape(srcLines) {
-            let s = ''
-
-            for (line of srcLines) {
-                s += '<div>'
-                for (c of line) {
-                    if (c == '<')
-                        s += '&lt;'
-                    else if (c == '>')
-                        s += '&gt;'
-                    else if (c == '"')
-                        s += '&quot;'
-                    else if (c == ' ')
-                        s += '&nbsp;'
-                    else
-                        s += c
-                }
-                s += '</div>'
+            if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !tabLeavesEditor) {
+                e.preventDefault()
+                document.execCommand('insertText', false, '  ')
             }
-            return s
+            else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault()
+                run()
+                reken.force_calculate()
+            }
+            if (e.key !== 'Shift')
+                tabLeavesEditor = false
         }
+
+        function openResult() {
+            const url = URL.createObjectURL(new Blob([resultDocument()], {type: 'text/html'}))
+            window.open(url, '_blank')
+            setTimeout(() => URL.revokeObjectURL(url), 60000)
+        }
+
+        window.addEventListener('message', (e) => {
+            const frame = document.querySelector('iframe')
+            if (frame && e.source === frame.contentWindow && e.data && e.data.replError !== undefined) {
+                errorMessage = e.data.replError
+                reken.force_calculate()
+            }
+        })
     </script>
 
     <script data-calc>
-        if (previous_sample !== current_sample) {
-            sourceLines = (samples.length > 0 ? samples[current_sample].code : startLines)
-            source = htmlEscape(sourceLines)
+        // Load a sample when the samples have arrived, and again when another one is picked
+        if (samples.length > 0 && (!sampleLoaded || previous_sample !== current_sample)) {
+            if (current_sample < 0 || current_sample >= samples.length)
+                current_sample = 0
+            sampleLoaded = true
             previous_sample = current_sample
+            loadSample()
         }
     </script>
 </head>
@@ -242,20 +287,28 @@
                     <option data-attr-value="${sample.index}" data-text="${sample.item.title}"></option>
                 </select>
             </label>
-            <button accesskey="s" data-action="source=document.getElementById('editor').innerHTML;"
-                type="button">Run &#9654;</button>
+            <button accesskey="s" data-action="run()" type="button">Run &#9654;</button>
+            <button data-action="loadSample()" type="button">Reset</button>
+            <button data-action="navigator.clipboard.writeText(code);copied=true" data-timer="1500:copied:copied=false"
+                type="button" data-text="${copied?'Copied':'Copy code'}">Copy code</button>
+            <button data-action="openResult()" type="button">Open result &#8599;</button>
         </div>
         <p class="description" data-text="${samples.length>0?samples[current_sample].description:''}"></p>
+        <p class="problem" role="alert" data-if="errorMessage" data-text="${errorMessage}"></p>
         <div class="editors">
             <div class="pane">
                 <span>Code</span>
-                <div id="editor" data-html="${source}" class="editable" contenteditable="true" spellcheck="false"></div>
+                <textarea id="editor" class="editable" data-value="code" data-on-input="scheduleRun()"
+                    data-on-keydown="editorKey(e)" spellcheck="false" autocomplete="off" autocapitalize="off"
+                    wrap="off" aria-label="Code"></textarea>
             </div>
             <div class="pane">
                 <span>Result</span>
-                <iframe title="Result" data-attr-srcdoc="${preLines.join('\n')+htmlUnescape(source)+postLines.join('\n')}"></iframe>
+                <iframe title="Result" data-attr-srcdoc="${resultDocument()}"></iframe>
             </div>
         </div>
+        <p class="hint">The result runs a moment after you stop typing, or press Run (Alt+S, or Ctrl/Cmd+Enter in the code).
+            Tab indents, press Escape and then Tab to leave the editor. The address bar holds a link to the sample.</p>
     </main>
     <script src="../src/reken.js"></script>
     <script defer data-domain="reken.dev" src="https://analytics.henryvandenbroek.com/js/plausible.js"></script>
