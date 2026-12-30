@@ -1274,7 +1274,7 @@ Things to know:
 
 **`data-stream-options`="[options variable]"**
 
-The `data-stream` attribute connects a variable to a source that pushes messages to the page, such as a chat server or a live feed. Every message that arrives is put in the variable and the page is updated. You do not need `reken.force_calculate()`.
+The `data-stream` attribute connects a variable to a source that pushes messages to the page, such as a chat server or a live feed. Every message that arrives is put in the variable and the page is updated. You do not need `reken.force_calculate()`. Messages that arrive close together are shown with one update, see the notes at the end of this section.
 
 The url decides what Reken opens:
 
@@ -1356,6 +1356,6 @@ Things to know:
 * A browser cannot set headers on a WebSocket or an `EventSource`. Put a token in the url, or in `protocols` for a WebSocket.
 * Server-Sent Events use GET. A stream that needs a POST, such as many LLM streaming APIs, is not covered. Use an `await` handler with `fetch`, as in `integrations/llama-client.html`.
 * Reken does not close a stream when its element is removed from the page, for example when a `data-for` list gets shorter. Close it by making the url empty.
-* The page is updated once for every message. A very busy stream can be thinned out with the `callback` option.
+* Every message is put in the variable at once, but the page is redrawn at most once per frame, when the browser is about to paint (about 60 times a second). A burst of 200 messages that arrives in one go causes a few redraws, not 200. A message can therefore show up to one frame (about 16 milliseconds) after it arrives, and in a tab that is hidden up to 100 milliseconds. The `callback` option still sees every message, so use it when you need to react to each one, or to thin out the data. Event handlers and changes of the connection status are shown immediately.
 
 See `demo/stream-websocket.html` and `demo/stream-sse.html` for working pages.

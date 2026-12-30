@@ -205,7 +205,7 @@ After a request read `options.reken_rest_status`, `options.response`, `options.e
 
 ## Streams: WebSockets and Server-Sent Events (data-stream)
 
-`data-stream="variable:url"` (or `variable:path:url`) puts every message a server pushes into a variable and redraws the page. Options go in a variable named by `data-stream-options`; Reken creates it as `{}` when the page does not declare it, a variable the page declares is left alone.
+`data-stream="variable:url"` (or `variable:path:url`) puts every message a server pushes into a variable and redraws the page, at most once per frame (so a burst of messages causes a few redraws, and a message can show up to about 16 ms late; the `callback` option still sees every message). Options go in a variable named by `data-stream-options`; Reken creates it as `{}` when the page does not declare it, a variable the page declares is left alone.
 
 ```html
 <ul data-for="m:messages" data-stream="messages=[]:wss://example.com/chat/${room}" data-stream-options="chat">
