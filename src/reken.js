@@ -588,7 +588,7 @@ class $RekenBase {
 // Generate code
 {   
     const reken = {}
-    reken.version = '0.14.1';
+    reken.version = '0.14.2';
     reken.routing_path;
 
     let componentRegistry = {}
