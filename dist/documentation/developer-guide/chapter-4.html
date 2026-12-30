@@ -1803,7 +1803,7 @@ let buttonRef;
 <p><strong>Syntax:</strong></p>
 <p><strong><code>data-stream</code>="[variable]:(path):[url]"</strong></p>
 <p><strong><code>data-stream-options</code>="[options variable]"</strong></p>
-<p>The <code>data-stream</code> attribute connects a variable to a source that pushes messages to the page, such as a chat server or a live feed. Every message that arrives is put in the variable and the page is updated. You do not need <code>reken.force_calculate()</code>.</p>
+<p>The <code>data-stream</code> attribute connects a variable to a source that pushes messages to the page, such as a chat server or a live feed. Every message that arrives is put in the variable and the page is updated. You do not need <code>reken.force_calculate()</code>. Messages that arrive close together are shown with one update, see the notes at the end of this section.</p>
 <p>The url decides what Reken opens:</p>
 <ul>
 <li>A url that starts with <code>ws:</code> or <code>wss:</code> opens a <strong>WebSocket</strong>. This connection works both ways.</li>
@@ -1912,7 +1912,7 @@ let buttonRef;
 <li>A browser cannot set headers on a WebSocket or an <code>EventSource</code>. Put a token in the url, or in <code>protocols</code> for a WebSocket.</li>
 <li>Server-Sent Events use GET. A stream that needs a POST, such as many LLM streaming APIs, is not covered. Use an <code>await</code> handler with <code>fetch</code>, as in <code>integrations/llama-client.html</code>.</li>
 <li>Reken does not close a stream when its element is removed from the page, for example when a <code>data-for</code> list gets shorter. Close it by making the url empty.</li>
-<li>The page is updated once for every message. A very busy stream can be thinned out with the <code>callback</code> option.</li>
+<li>Every message is put in the variable at once, but the page is redrawn at most once per frame, when the browser is about to paint (about 60 times a second). A burst of 200 messages that arrives in one go causes a few redraws, not 200. A message can therefore show up to one frame (about 16 milliseconds) after it arrives, and in a tab that is hidden up to 100 milliseconds. The <code>callback</code> option still sees every message, so use it when you need to react to each one, or to thin out the data. Event handlers and changes of the connection status are shown immediately.</li>
 </ul>
 <p>See <code>demo/stream-websocket.html</code> and <code>demo/stream-sse.html</code> for working pages.</p>
 

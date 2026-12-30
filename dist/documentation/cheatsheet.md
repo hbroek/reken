@@ -154,6 +154,7 @@ After a request, read `options.reken_rest_status`, `options.response`, `options.
 - `ws:` and `wss:` urls open a WebSocket (two-way). Any other url opens a Server-Sent Events stream (receive only). `ws:/path` is a WebSocket on the page's own host.
 - A variable that starts as an array collects the messages, any other variable holds the latest. JSON messages are parsed.
 - The url is a template. A changed url reconnects, an empty url closes the stream.
+- Messages are put in the variable at once, but the page is redrawn at most once per frame, so a burst causes a few redraws.
 - The element gets `reken-stream-connecting`, `-open`, `-closed` or `-error` (also in `options.reken_stream_status`).
 - Options: `reconnect: false`, `protocols`, `event` (named SSE event), `withCredentials`, `reviver`, `callback`. WebSockets get `options.send(data)`.
 - WebSockets reconnect by themselves (1 s, then longer up to 30 s).
